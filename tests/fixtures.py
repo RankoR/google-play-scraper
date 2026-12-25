@@ -40,6 +40,8 @@ def app_record():
         ([57, 0, 0, 0, 0, 1, 0], [1_990_000, "USD", "$1.99"]),
         ([18, 0], 2),
         ([19, 0], "$0.99 - $9.99 per item"),
+        ([48, 0], "Contains ads"),
+        ([94, 0, 0, 0, 0], "playpass_family"),
         ([140, 1], [[[36]], [[[24, "7.0"]]]]),
         ([140, 0, 0, 0], "1.0.0"),
         ([68, 0], "Example Developer"),
@@ -97,6 +99,13 @@ def apps_rpc(*answers):
     })
 
 
+def sale_offer(price=500_000, discount=75):
+    """The price of an application during a sale, the same in records and cards."""
+    offer = [None, [[price, "USD", "$0.50"], [1_990_000, "USD", "$1.99"], None, [discount]]]
+    put(offer, [14], [[1_800_000_000], "Sale ends in 5 days"])
+    return offer
+
+
 def card(app_id, title="Example App", description="Example description"):
     """The short form of an application, used in lists."""
     root = []
@@ -114,6 +123,7 @@ def card(app_id, title="Example App", description="Example description"):
         ([15], "1,000+"),
         ([22], image("https://example.test/header.png")),
         ([24, 0], "Everyone"),
+        ([29, 0], "$0.99 - $9.99 per item"),
     ]:
         put(root, path, value)
     return root

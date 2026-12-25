@@ -11,17 +11,41 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from pydantic import HttpUrl
 
 from .extractor import (
-    ElementSpec, at, extract_from_spec, items, nonempty, number, plain_text, text, url,
+    ElementSpec, at, extract_from_spec, integer, items, nonempty, number, plain_text, text,
+    timestamp, url,
 )
-from ..models import AppOverview
+from ..models import AppOverview, Sale
 
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://play.google.com"
 
 
-def is_free(micros: Any) -> bool:
-    return micros == 0
+def price(micros: Any) -> Optional[float]:
+    """Turns millionths of a currency unit into units."""
+    is_number = isinstance(micros, int) and not isinstance(micros, bool)
+    return micros / 1_000_000 if is_number else None
+
+
+def read_offer(offer: Any) -> Dict[str, Any]:
+    """Reads the current price and the running sale.
+
+    Records and cards hold an offer in the same form.
+    """
+    current = price(at(offer, 1, 0, 0))
+    original = price(at(offer, 1, 1, 0))
+    return {
+        "price": current,
+        "currency": text(at(offer, 1, 0, 1)),
+        "price_text": text(at(offer, 1, 0, 2)),
+        "free": None if current is None else current == 0,
+        "sale": None if original is None else Sale(
+            original_price=original,
+            original_price_text=text(at(offer, 1, 1, 2)),
+            discount_percent=integer(at(offer, 1, 3, 0)),
+            ends=timestamp(at(offer, 14, 0, 0)),
+        ),
+    }
 
 
 def store_link(link: Any) -> Optional[HttpUrl]:
@@ -49,8 +73,6 @@ RECORD_SPECS = {
     "developer_id": ElementSpec([68, 2], nonempty),
     "score": ElementSpec([51, 0, 1], number),
     "score_text": ElementSpec([51, 0, 0], text),
-    "price_text": ElementSpec([57, 0, 0, 0, 0, 1, 0, 2], text),
-    "free": ElementSpec([57, 0, 0, 0, 0, 1, 0, 0], is_free),
     "summary": ElementSpec([73, 0, 1], plain_text),
     # Google puts its translation, when there is one, next to the original.
     "description_html": ElementSpec([12, 0, 0, 1], nonempty, fallback_path=[72, 0, 1]),
@@ -60,6 +82,9 @@ RECORD_SPECS = {
     "header_image": ElementSpec([96, 0, 3, 2], url),
     "screenshots": ElementSpec([78, 0], read_images),
     "video": ElementSpec([100, 0, 0, 3, 2], url),
+    "in_app_price_range": ElementSpec([19, 0], nonempty),
+    "in_play_pass": ElementSpec([94]),
+    "offer": ElementSpec([57, 0, 0, 0, 0]),
 }
 
 CARD_SPECS = {
@@ -69,8 +94,6 @@ CARD_SPECS = {
     "developer": ElementSpec([14], text),
     "score": ElementSpec([4, 1], number),
     "score_text": ElementSpec([4, 0], text),
-    "price_text": ElementSpec([8, 1, 0, 2], text),
-    "free": ElementSpec([8, 1, 0, 0], is_free),
     # The only text on a card is the full description, never the summary.
     "description_html": ElementSpec([13, 1], text),
     "genre": ElementSpec([5], nonempty),
@@ -79,6 +102,9 @@ CARD_SPECS = {
     "header_image": ElementSpec([22, 3, 2], url),
     "screenshots": ElementSpec([2], read_images),
     "video": ElementSpec([12, 0, 0, 3, 2], url),
+    "in_app_price_range": ElementSpec([29, 0], nonempty),
+    "in_play_pass": ElementSpec([33]),
+    "offer": ElementSpec([8]),
 }
 
 
@@ -87,6 +113,9 @@ def read_fields(entry: Any, specs: Dict[str, ElementSpec]) -> Dict[str, Any]:
     fields = extract_from_spec(entry, specs)
     fields["description"] = plain_text(fields["description_html"])
     fields["screenshots"] = fields["screenshots"] or []
+    # Google leaves the field out when Play Pass does not include the application.
+    fields["in_play_pass"] = fields["in_play_pass"] is not None
+    fields.update(read_offer(fields.pop("offer")))
     return fields
 
 

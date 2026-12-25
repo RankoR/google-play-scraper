@@ -6,7 +6,7 @@ import pytest
 from google_play_scraper import (
     AppNotFound, Availability, NetworkError, ParsingError, QuotaExceeded,
 )
-from tests.fixtures import app_html, app_record, apps_rpc, fold, html_data, put, rpc
+from tests.fixtures import app_html, app_record, apps_rpc, fold, html_data, put, rpc, sale_offer
 
 NO_ROUTE = httpx.ConnectError("no route")
 
@@ -35,7 +35,8 @@ def test_reads_every_field(play):
     assert (app.installs, app.min_installs, app.max_installs) == ("1,000+", 1000, 5000)
     assert (app.price, app.currency, app.price_text, app.free) == (1.99, "USD", "$1.99", False)
     assert (app.available, app.availability) == (True, Availability.AVAILABLE)
-    assert app.offers_iap is True
+    assert (app.offers_iap, app.in_app_price_range) == (True, "$0.99 - $9.99 per item")
+    assert (app.contains_ads, app.in_play_pass, app.sale) == (True, True, None)
     assert app.android_version == "7.0"
     assert app.developer == "Example Developer"
     assert app.developer_id == "1000000000000000001"
@@ -99,7 +100,7 @@ def test_a_record_with_only_a_title_is_readable(play):
     app = play.answer(apps_rpc([["Example App"]])).app("com.example.app")
     assert app.title == "Example App"
     assert app.installs is app.description is app.free is app.updated is None
-    assert (app.ratings, app.price, app.screenshots) == (0, 0.0, [])
+    assert (app.ratings, app.price, app.screenshots) == (0, None, [])
     assert app.offers_iap is False
 
 
@@ -117,7 +118,7 @@ def test_unusable_values_do_not_make_the_rest_unreadable(play):
     assert app.developer_website is app.icon is app.updated is app.installs is None
     assert [str(shot) for shot in app.screenshots] == ["https://example.test/a.png"]
     assert app.histogram == {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0}
-    assert (app.price, app.title) == (0.0, "Example App")
+    assert (app.price, app.free, app.title) == (None, None, "Example App")
 
 
 def test_text_fields_are_plain_and_prefer_the_localized_description(play):
@@ -170,6 +171,27 @@ def test_a_translation_without_details_is_still_marked(play):
 )
 def test_in_app_purchases(play, slot, expected):
     assert app_with(play, ([19], slot)).offers_iap is expected
+
+
+def test_a_sale(play):
+    app = app_with(play, ([57, 0, 0, 0, 0], sale_offer()))
+    assert (app.price, app.currency, app.price_text, app.free) == (0.5, "USD", "$0.50", False)
+    assert (app.sale.original_price, app.sale.original_price_text) == (1.99, "$1.99")
+    assert app.sale.discount_percent == 75
+    assert app.sale.ends == datetime.fromtimestamp(1_800_000_000)
+
+
+def test_a_sale_without_a_discount_and_an_end(play):
+    offer = [None, [[500_000, "USD", "$0.50"], [1_990_000]]]
+    sale = app_with(play, ([57, 0, 0, 0, 0], offer)).sale
+    assert sale.model_dump(exclude_none=True) == {"original_price": 1.99}
+
+
+def test_a_missing_declaration_about_ads_or_play_pass_is_a_no(play):
+    app = app_with(play, ([48], None), ([94], None), ([19], [None, [True]]))
+    assert (app.contains_ads, app.in_play_pass) == (False, False)
+    # The form for an application in pre-registration, without prices yet.
+    assert (app.offers_iap, app.in_app_price_range) == (True, None)
 
 
 @pytest.mark.parametrize(

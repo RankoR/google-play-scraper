@@ -1,7 +1,7 @@
 import pytest
 
 from google_play_scraper import Age, Category, Collection, ParsingError
-from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, image, rpc
+from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, image, put, rpc, sale_offer
 
 
 def test_reads_the_cards(play):
@@ -13,7 +13,8 @@ def test_reads_the_cards(play):
     assert str(one.icon) == "https://example.test/icon.png"
     assert (one.developer, one.developer_id) == ("Example Developer", None)
     assert (one.score, one.score_text) == (4.2, "4.2")
-    assert (one.free, one.price_text) == (True, "")
+    assert (one.free, one.price, one.price_text, one.sale) == (True, 0.0, "", None)
+    assert (one.in_app_price_range, one.in_play_pass) == ("$0.99 - $9.99 per item", False)
     assert one.description == "Listed & great\r\nApp"
     assert one.description_html == "Listed &amp; great<br><b>App</b>"
     assert one.summary is None
@@ -23,15 +24,24 @@ def test_reads_the_cards(play):
         "https://example.test/shot-1.png", "https://example.test/shot-2.png",
     ]
     assert str(one.video) == "https://example.test/video"
-    assert (two.free, two.price_text) == (False, "$1.99")
+    assert (two.free, two.price, two.currency, two.price_text) == (False, 1.99, "USD", "$1.99")
 
 
 def test_a_card_with_only_an_id_and_a_title_is_readable(play):
     bare = [["com.example.bare", 7], None, [], "Bare", [], "", {"13": []}]
     (app,) = play.answer(chart_rpc([bare])).list()
-    values = app.model_dump(exclude={"app_id", "title", "screenshots"}).values()
-    assert set(values) == {None}
-    assert app.screenshots == []
+    assert app.model_dump(exclude_none=True) == {
+        "app_id": "com.example.bare", "title": "Bare", "screenshots": [], "in_play_pass": False,
+    }
+
+
+def test_a_paid_application_can_be_free_during_a_sale(play):
+    entry = card("com.example.one")
+    entry[8] = sale_offer(price=0, discount=100)
+    put(entry, [33], [[["playpass_family", 39]]])
+    (app,) = play.answer(chart_rpc([entry])).list()
+    assert (app.free, app.sale.original_price, app.sale.discount_percent) == (True, 1.99, 100)
+    assert app.in_play_pass is True
 
 
 def test_a_chart_keeps_the_header_image_among_the_screenshots(play):

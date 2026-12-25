@@ -51,6 +51,15 @@ CoercedBool = Annotated[bool, BeforeValidator(_coerce_bool)]
 CoercedHistogram = Annotated[Dict[str, int], BeforeValidator(_coerce_histogram)]
 
 
+class Sale(BaseModel):
+    """A running reduction of the price of an app."""
+    original_price: float
+    original_price_text: Optional[str] = None
+    # Google leaves it out for some sales; the two prices tell it then.
+    discount_percent: Optional[int] = None
+    ends: Optional[datetime] = None
+
+
 class AppOverview(BaseModel):
     """App details used in lists/search.
 
@@ -64,8 +73,16 @@ class AppOverview(BaseModel):
     developer_id: Optional[str] = None
     score: Optional[CoercedFloat] = None
     score_text: Optional[str] = None
+    price: Optional[CoercedFloat] = None
+    currency: Optional[str] = None
     price_text: Optional[str] = None
+    # Whether the app costs nothing at the moment, also because of a sale.
     free: Optional[bool] = None
+    sale: Optional[Sale] = None
+    # Localized, for example `$0.99 - $99.99 per item`.
+    in_app_price_range: Optional[str] = None
+    # Whether Google Play Pass includes the app in the requested country.
+    in_play_pass: Optional[bool] = None
     summary: Optional[str] = None
     description: Optional[str] = None
     description_html: Optional[str] = None
@@ -101,13 +118,12 @@ class AppDetails(AppOverview):
     ratings: CoercedInt = 0
     reviews: CoercedInt = 0
     histogram: CoercedHistogram = Field(default_factory=dict)
-    currency: Optional[str] = None
-    price: CoercedFloat = 0.0
     # `None` when Google sends no status, or one that this version does not know.
     # `available` is `False` in pre-registration; `availability` tells them apart.
     available: Optional[bool] = None
     availability: Optional[Availability] = None
     offers_iap: CoercedBool = False
+    contains_ads: Optional[bool] = None
     android_version: Optional[str] = None
     developer_url: Optional[HttpUrl] = None
     developer_email: Optional[str] = None

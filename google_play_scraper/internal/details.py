@@ -30,8 +30,6 @@ DETAIL_SPECS = {
     "ratings": ElementSpec([51, 2, 1]),
     "reviews": ElementSpec([51, 3, 1]),
     "histogram": ElementSpec([51, 1], read_histogram),
-    "price": ElementSpec([57, 0, 0, 0, 0, 1, 0, 0], lambda micros: micros / 1_000_000),
-    "currency": ElementSpec([57, 0, 0, 0, 0, 1, 0, 1], text),
     "availability": ElementSpec([18], read_availability),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
     "developer_url": ElementSpec([68, 1, 4, 2], store_link),
@@ -51,7 +49,8 @@ DETAIL_SPECS = {
 # Numbers of the record fields that are read here. A number is one higher than the
 # index of the field. An unknown number makes Google refuse the whole call.
 RECORD_FIELDS = [
-    1, 10, 11, 13, 14, 19, 20, 52, 58, 69, 70, 73, 74, 79, 80, 96, 97, 100, 101, 141, 145, 146,
+    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 73, 74, 79, 80, 95, 96, 97, 100, 101, 141,
+    145, 146,
 ]
 
 # Google rejects the call for field 145, the recent changes, without the last option.
@@ -110,6 +109,8 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
         app_id=app_id,
         available=availability and availability == Availability.AVAILABLE,
         description_translation=read_translation(record),
+        # Google leaves the field out for an application without ads.
+        contains_ads=at(record, 48) is not None,
         offers_iap=offers_iap(at(record, 19)),
         **fields,
     )

@@ -22,7 +22,7 @@ class ModelsAppDetailsTest(unittest.TestCase):
         self.assertEqual(model.max_installs, 0)
         self.assertEqual(model.ratings, 0)
         self.assertEqual(model.reviews, 0)
-        self.assertEqual(model.price, 0.0)
+        self.assertIsNone(model.price)
         self.assertIsNone(model.available)
         self.assertFalse(model.offers_iap)
         self.assertIsNone(model.android_version)

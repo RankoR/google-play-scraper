@@ -17,12 +17,24 @@ ROW = ["wrb.fr", "RPC", "[1, 2]", None]
         f")]}}'\n\n24\n{json.dumps([ROW])}\n25\n[[\"e\", 4]]\n",
         json.dumps([["wrb.fr", "OTHER", "[9]", None], ROW, ["di", 12]]),
         json.dumps([[ROW]]),
+        f"24\r\n{json.dumps([ROW])}\r\n25\r\n",
         "\n".join(["[[broken]]", json.dumps([["other", "RPC", "[9]"]]), json.dumps([ROW])]),
     ],
-    ids=["plain", "prefixed", "chunked", "among other rows", "nested", "after unreadable lines"],
+    ids=[
+        "plain", "prefixed", "chunked", "among other rows", "nested", "with CRLF",
+        "after unreadable lines",
+    ],
 )
 def test_finds_the_answer_to_a_call(body):
     assert parse_rpc_response(body, "RPC", "test") == [1, 2]
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\x85"])
+def test_a_text_with_a_line_separator_does_not_cut_a_chunk(separator):
+    text = f"one{separator}two"
+    row = ["wrb.fr", "RPC", f'["{text}"]', None]
+    chunk = json.dumps([row], ensure_ascii=False)
+    assert parse_rpc_response(f")]}}'\n\n24\n{chunk}\n25\n[[\"e\", 4]]\n", "RPC", "test") == [text]
 
 
 @pytest.mark.parametrize(

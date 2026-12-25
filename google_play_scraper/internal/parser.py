@@ -79,7 +79,8 @@ def _rpc_rows(body: str) -> Iterator[list]:
         envelopes = [json.loads(body)]
     except json.JSONDecodeError:
         envelopes = []
-        for line in body.splitlines():
+        # A text inside a chunk can hold other line separators.
+        for line in body.split("\n"):
             if line.strip().startswith("[["):
                 try:
                     envelopes.append(json.loads(line))

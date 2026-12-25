@@ -86,7 +86,10 @@ class FakePlay:
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, httpx.Response):
-            return answer
+            # A copy, because the client consumes a response and a test may run twice.
+            return httpx.Response(
+                answer.status_code, headers=answer.headers, content=answer.content
+            )
         if isinstance(answer, int):
             return httpx.Response(answer)
         return httpx.Response(200, content=answer)

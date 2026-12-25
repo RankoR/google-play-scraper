@@ -13,6 +13,7 @@
   term raises `ValueError`.
 - New errors `NetworkError` and `HttpStatusError` with the status in `status_code`; both are a
   `GooglePlayError` as before. HTTP status 404 is an `AppNotFound` only for application details.
+- A redirect to the captcha page of Google raises `QuotaExceeded`.
 - A call that Google Play rejects raises the new `RpcError` with the status in `code`. It was an
   empty list. **Breaking**
 - `reviews()` accepts a `num` from 1 to 4500, the most that Google allows, and raises `ValueError`

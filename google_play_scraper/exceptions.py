@@ -12,7 +12,7 @@ class AppNotFound(GooglePlayError):
 
 
 class QuotaExceeded(GooglePlayError):
-    """Raised when Google blocks the request (429/503)."""
+    """Raised when Google blocks the request: HTTP status 429 or 503, or a captcha."""
 
 
 class NetworkError(GooglePlayError):

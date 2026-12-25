@@ -9,6 +9,19 @@ from google_play_scraper.exceptions import (
 )
 
 
+def _leads_to_captcha(response: httpx.Response) -> bool:
+    """Tells whether a response redirects to the captcha page for blocked callers.
+
+    Only the path counts, because Google has this page on several hosts.
+    """
+    if not response.has_redirect_location:
+        return False
+    try:
+        return httpx.URL(response.headers["Location"]).path.startswith("/sorry/")
+    except httpx.InvalidURL:
+        return False
+
+
 class Requester:
     BASE_URL = "https://play.google.com"
 
@@ -121,7 +134,7 @@ class Requester:
             response.raise_for_status()
         except httpx.HTTPStatusError as error:
             code = error.response.status_code
-            if code in (429, 503):
+            if code in (429, 503) or _leads_to_captcha(error.response):
                 raise QuotaExceeded("Too many requests or server unavailable.") from error
             raise HttpStatusError(code) from error
         return response.text

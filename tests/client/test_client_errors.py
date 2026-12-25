@@ -3,7 +3,9 @@
 import httpx
 import pytest
 
-from google_play_scraper import GooglePlayError, ParsingError, QuotaExceeded, RpcError
+from google_play_scraper import (
+    HttpStatusError, NetworkError, ParsingError, QuotaExceeded, RpcError,
+)
 from tests.fixtures import rejected_rpc, rpc
 
 # The methods that take their data from one call, with its arguments and its ID.
@@ -40,8 +42,8 @@ def test_an_answer_to_another_call_is_an_error(play, method):
     [
         (429, QuotaExceeded),
         (503, QuotaExceeded),
-        (500, GooglePlayError),
-        (httpx.ConnectError("no route"), GooglePlayError),
+        (500, HttpStatusError),
+        (httpx.ConnectError("no route"), NetworkError),
     ],
 )
 def test_a_failed_request_is_not_repeated(play, method, answer, error):
@@ -50,3 +52,30 @@ def test_a_failed_request_is_not_repeated(play, method, answer, error):
     with pytest.raises(error):
         call()
     assert len(play.requests) == 1
+
+
+def redirect(location):
+    return httpx.Response(302, headers={"Location": location})
+
+
+@pytest.mark.parametrize("host", ["www.google.com", "ipv4.google.com"])
+def test_a_redirect_to_the_captcha_page_is_a_rate_limit(play, host):
+    play.answer(redirect(f"https://{host}/sorry/index?continue=https://play.google.com/"))
+    with pytest.raises(QuotaExceeded):
+        play.suggest("term")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        302,
+        redirect("https://consent.google.com/m?continue=https://play.google.com/sorry/"),
+        redirect("/relative"),
+        redirect("https://[broken"),
+    ],
+)
+def test_another_redirect_is_not_a_rate_limit(play, answer):
+    play.answer(answer)
+    with pytest.raises(HttpStatusError) as caught:
+        play.suggest("term")
+    assert caught.value.status_code == 302

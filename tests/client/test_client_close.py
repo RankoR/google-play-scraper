@@ -2,6 +2,7 @@
 
 import asyncio
 
+import httpx
 import pytest
 
 from google_play_scraper import GooglePlayClient
@@ -62,6 +63,20 @@ def test_the_two_ways_to_close_can_be_combined(client):
     client.close()
     assert_closed(client)
     asyncio.run(assert_closed_async(client))
+
+
+def test_aclose_closes_the_synchronous_session_even_if_the_other_one_fails(client, monkeypatch):
+    async def fail(_):
+        raise RuntimeError("Event loop is closed")
+
+    async def run():
+        await assert_works_async(client)
+        monkeypatch.setattr(httpx.AsyncClient, "aclose", fail)
+        with pytest.raises(RuntimeError, match="Event loop is closed"):
+            await client.aclose()
+
+    asyncio.run(run())
+    assert_closed(client)
 
 
 def test_with_closes_the_client_also_after_an_error(client):

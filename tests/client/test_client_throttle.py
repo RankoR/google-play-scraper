@@ -102,6 +102,110 @@ def test_cancelled_calls_do_not_delay_later_ones():
     assert max(clock.times) < 1
 
 
+def test_calls_cancelled_one_after_the_other_do_not_add_up():
+    clock = Clock(throttle_requests_per_second=1)
+
+    async def ask():
+        await clock.client.asuggest("term")
+        for _ in range(10):
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(clock.client.asuggest("term"), 0.01)
+        await clock.client.asuggest("term")
+
+    asyncio.run(ask())
+    # The next turn is after 1 s. The 10 cancelled calls would take 10 s.
+    assert len(clock.times) == 2
+    assert 0.995 < clock.times[1] < 4
+
+
+def test_passed_turns_of_cancelled_calls_do_not_add_up_to_a_burst():
+    clock = Clock()
+
+    async def ask():
+        calls = [asyncio.create_task(clock.client.asuggest("term")) for _ in range(5)]
+        await calls[0]
+        for call in calls:
+            call.cancel()
+        await asyncio.gather(*calls, return_exceptions=True)
+        await asyncio.sleep(0.3)
+        clock.times.clear()
+        clock.start = time.monotonic()
+        await asyncio.gather(*[clock.client.asuggest("term") for _ in range(4)])
+
+    asyncio.run(ask())
+    clock.assert_throttled(4)
+
+
+@pytest.mark.parametrize("blocker", ["synchronous call", "other code"])
+def test_calls_do_not_start_at_once_after_the_event_loop_was_blocked(blocker):
+    clock = Clock()
+
+    async def ask():
+        calls = [asyncio.create_task(clock.client.asuggest("term")) for _ in range(10)]
+        await calls[0]
+        if blocker == "synchronous call":
+            clock.client.suggest("term")
+        else:
+            time.sleep(0.4)
+        clock.times.clear()
+        clock.start = time.monotonic()
+        await asyncio.gather(*calls)
+
+    asyncio.run(ask())
+    # One late call may start at once, and one whose turn has just passed.
+    clock.times = sorted(clock.times)[2:]
+    assert len(clock.times) >= 5
+    clock.assert_throttled(len(clock.times))
+
+
+def test_calls_also_start_in_an_event_loop_that_is_always_blocked():
+    clock = Clock()
+
+    async def block(calls):
+        while not calls.done():
+            time.sleep(0.03)
+            await asyncio.sleep(0)
+
+    async def ask():
+        calls = asyncio.gather(*[clock.client.asuggest("term") for _ in range(20)])
+        await asyncio.wait_for(asyncio.gather(calls, block(calls)), 10)
+
+    asyncio.run(ask())
+    assert len(clock.times) == 20
+
+
+def test_a_late_call_also_starts_while_others_start_all_the_time():
+    clock = Clock()
+
+    async def ask():
+        calls = [asyncio.create_task(clock.client.asuggest("term")) for _ in range(2)]
+        await calls[0]
+        for _ in range(10):
+            clock.client.suggest("term")
+            clock.client.suggest("term")
+            await asyncio.sleep(0.02)
+        assert calls[1].done()
+
+    asyncio.run(ask())
+
+
+def test_a_blocked_event_loop_does_not_delay_later_calls():
+    clock = Clock()
+
+    async def ask():
+        calls = [asyncio.create_task(clock.client.asuggest("term")) for _ in range(2)]
+        await calls[0]
+        # These take 1 s, and the turn of the waiting call passes.
+        for _ in range(20):
+            clock.client.suggest("term")
+        start = time.monotonic()
+        await calls[1]
+        await clock.client.asuggest("term")
+        return time.monotonic() - start
+
+    assert asyncio.run(ask()) < 0.6
+
+
 @pytest.mark.parametrize("per_second", [None, 0, 0.0])
 def test_no_limit_is_the_default(play, per_second):
     clock = Clock(play.use_async, throttle_requests_per_second=per_second)

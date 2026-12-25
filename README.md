@@ -94,41 +94,40 @@ for app in results:
 
 ## Async Usage
 
-The client also supports `async` usage with `httpx`. Async methods are prefixed with 'a' (e.g., `app` -> `aapp`). Every method has such a twin with the same arguments.
+The client also supports `async` usage with asyncio. Async methods are prefixed with 'a' (e.g., `app` -> `aapp`). Every method has such a twin with the same arguments.
 
 ```python
 import asyncio
 from google_play_scraper import GooglePlayClient, Sort, Collection, Category
 
 async def main():
-    client = GooglePlayClient()
+    async with GooglePlayClient() as client:
+        # Async app details
+        details = await client.aapp("com.whatsapp")
+        print(f"App: {details.title}, Score: {details.score}")
 
-    # Async app details
-    details = await client.aapp("com.whatsapp")
-    print(f"App: {details.title}, Score: {details.score}")
+        # Async search
+        results = await client.asearch("photo editor", num=5)
+        for app in results:
+            print(f"Search result: {app.title}")
 
-    # Async search
-    results = await client.asearch("photo editor", num=5)
-    for app in results:
-        print(f"Search result: {app.title}")
+        # Async list
+        top_free_games = await client.alist(
+            collection=Collection.TOP_FREE,
+            category=Category.GAME,
+            num=10
+        )
+        for app in top_free_games:
+            print(f"Top game: {app.title}")
 
-    # Async list
-    top_free_games = await client.alist(
-        collection=Collection.TOP_FREE,
-        category=Category.GAME,
-        num=10
-    )
-    for app in top_free_games:
-        print(f"Top game: {app.title}")
+        # Async reviews
+        reviews, _ = await client.areviews("com.burbn.instagram", sort=Sort.NEWEST, num=5)
+        for r in reviews:
+            print(f"Review by {r.user_name}: {(r.text or '')[:50]}...")
 
-    # Async reviews
-    reviews, _ = await client.areviews("com.burbn.instagram", sort=Sort.NEWEST, num=5)
-    for r in reviews:
-        print(f"Review by {r.user_name}: {(r.text or '')[:50]}...")
-
-    # Async suggestions
-    suggestions = await client.asuggest("video")
-    print(f"Suggestions for 'video': {suggestions}")
+        # Async suggestions
+        suggestions = await client.asuggest("video")
+        print(f"Suggestions for 'video': {suggestions}")
 
 
 if __name__ == "__main__":
@@ -187,7 +186,7 @@ finally:
     client.close()  # or `await client.aclose()` in asynchronous code
 ```
 
-Closing is optional: otherwise the connections stay open until the client is garbage collected.
+Closing is optional. Without it, the connections stay open until the client is garbage collected.
 
 `close()` and `with` close only the connections of the synchronous methods. `aclose()` and `async with` close everything. When event loops in other threads still use the client, `aclose()` tells them to close their connections, and does not wait for it. `asyncio.run()` closes the asynchronous connections at its end in any case.
 
@@ -470,7 +469,7 @@ All errors of the library are a `GooglePlayError`:
 - `RpcError`: Google rejected the call, with its status in `code`
 - `ParsingError`: the answer has an unknown format, so Google may have changed it. An empty list means that Google sent an empty one
 
-Invalid arguments raise `ValueError` before any request, also `None` or a number in place of a text. Single entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.
+Invalid arguments raise `ValueError` before any request, also `None` or a number in place of a text. Only `apps()` raises `TypeError`, when it gets one ID in place of a list. Single entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.
 
 Handle errors explicitly:
 
@@ -491,12 +490,12 @@ except GooglePlayError as e:
 ## Configuration, proxies, and rate limiting
 
 - Locale/country: set defaults via `GooglePlayClient(country=..., lang=...)` and override per call
-- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls of a client share one limit, and each client has its own
+- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls of a client share one limit, and each client has its own. In the thread of a running event loop use the `a*` methods: a synchronous call there waits for its turn behind all other calls and blocks the loop
 - Timeout: `timeout` is the longest wait in seconds for a connection, and for each part of an answer. When it ends, the call raises `NetworkError`. Parallel calls that wait for a free connection have no limit
 - Retries: `retries` is how often a request is sent again after a timeout, a lost connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request that Google blocks is never repeated
 - Proxies: `proxies` has the address of a proxy under `https` or `all`, for example `{"https": "http://user:password@host:port"}`. An entry for `http` is allowed, but alone it is an error, because Google Play uses only `https`. Any other key raises `ValueError`, so that no request goes out without the proxy by mistake. SOCKS needs `pip install "httpx[socks]"`
 - Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored
-- SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy. `SSL_CERT_FILE` and `SSL_CERT_DIR` name your own certificates
+- SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy given in `proxies`. `SSL_CERT_FILE` and `SSL_CERT_DIR` name your own certificates
 
 
 ## Best practices and Notes

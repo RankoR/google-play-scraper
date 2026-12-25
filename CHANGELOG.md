@@ -27,13 +27,18 @@
   `None` for an ID or `2.5` for `num`, and also with `num=0`. Some were sent to Google, and others
   raised `AttributeError`. Check values that can be `None`, such as `developer_id`, before the call.
   An empty text for `lang`, `country`, `age`, `sentiment`, `device_type` or `pagination_token` is
-  invalid too: use `None`.
+  invalid too: use `None`. One ID in place of a list for `apps()` is still a `TypeError`.
 - The methods that return lists, and `reviews()`, raise `ParsingError` for more answers in an
   unknown format. They returned an empty list, and `reviews()` also a token, so that a loop over the
   pages never ended. Handle `GooglePlayError` in such loops. A real empty answer is still an empty
   list.
 - `throttle_requests_per_second` is one limit for the synchronous and the asynchronous calls of a
-  client together. They were counted separately. A negative number raises `ValueError`.
+  client together. They were counted separately. A negative number raises `ValueError`. In the
+  thread of a running event loop, a synchronous call now waits behind all asynchronous calls and
+  blocks the loop. Use the `a*` methods there.
+- `verify_ssl` accepts only `True` and `False`. A path or an `ssl.SSLContext` also worked, although
+  the type did not allow it. Set `SSL_CERT_FILE` to trust your own certificates.
+- The asynchronous methods need asyncio. Without a throttle they also ran under trio.
 - The models do not turn texts such as `5,000,000+` or `4,5` into numbers anymore, and an invalid
   number raises a `ValidationError` of pydantic. It became 0. This matters only if you create the
   models yourself.
@@ -57,8 +62,6 @@
   in several threads. The second one raised `RuntimeError`.
 - Many parallel calls wait for a free connection as long as they need. They failed with a
   `NetworkError` after 5 seconds, although the server answered.
-- An asynchronous call that is cancelled while it waits for the throttle gives its turn to a later
-  call.
 - `NetworkError` always names the error of `httpx`. Its text was often empty.
 - `apps()` keeps all details that have arrived when Google blocks the pages of other apps. It also
   stops after ten pages in a row without readable data; it read one page for every app. Its errors
@@ -93,6 +96,7 @@
 - `GooglePlayClient` can be closed: `close()` and `with` for the synchronous methods, `aclose()`
   and `async with` for all connections. A client that is never closed works as before.
 - New `Category.AI_GLASSES`. `categories()` returned it as plain text.
+- Python 3.15 is supported.
 
 ## 0.2.0 (2026-12-25)
 

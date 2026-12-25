@@ -59,6 +59,11 @@ jobs:
             echo "::error::CHANGELOG.md has no section '## ${VERSION} (YYYY-MM-DD)'"
             exit 1
           fi
+          # Its changes would go out under a version that does not name them.
+          if grep -q '^## Unreleased' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md still has the section '## Unreleased'"
+            exit 1
+          fi
 
       - name: Import the wheel outside of the source tree
         run: |

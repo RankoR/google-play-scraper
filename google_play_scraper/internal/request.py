@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import httpx
 
+from .arguments import is_whole
 from .operation import HttpRequest, Locale
 from .proxies import read_proxies
 from .throttle import Throttle
@@ -96,7 +97,7 @@ class Requester:
             )
         if not (is_number(timeout) and 0 < timeout <= MAX_TIMEOUT):
             raise ValueError("timeout must be a positive number of seconds, at most a day")
-        if not (is_number(retries) and isinstance(retries, int) and retries >= 0):
+        if not (is_whole(retries) and retries >= 0):
             raise ValueError("retries must be 0 or a positive whole number")
         self._locale = locale
         self._retries = retries
@@ -109,9 +110,8 @@ class Requester:
             proxy.ssl_context = context
         self._session_options: Dict[str, Any] = {
             "verify": context,
-            "proxy": proxy,
             # A given proxy replaces those of the environment, and `NO_PROXY` too.
-            "trust_env": proxy is None,
+            "proxy": proxy,
             # To wait for a free connection is no failure of the network.
             "timeout": httpx.Timeout(timeout, pool=None),
         }

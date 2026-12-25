@@ -22,6 +22,7 @@
 - New method `home()` for the rows of the home pages and the category pages, also for the store
   of another device type.
 - New method `promotion()` for lists such as the games in pre-registration or in early access.
+- New method `events()` for the events, offers and major updates of an application.
 - `app()` uses the same call as `apps()`. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
 - The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,

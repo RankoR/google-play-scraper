@@ -11,6 +11,7 @@ from .internal.categories import fetch_categories
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
+from .internal.events import fetch_events
 from .internal.home import fetch_home
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.promotions import fetch_promotion
@@ -21,8 +22,8 @@ from .internal.search import search_apps
 from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
 from .internal.suggestions import suggest_terms
 from .models import (
-    AppDetails, AppOverview, CategoryInfo, Developer, HomeRow, Review, ReviewVersion,
-    SitemapEntry,
+    AppDetails, AppEvent, AppOverview, CategoryInfo, Developer, HomeRow, Review,
+    ReviewVersion, SitemapEntry,
 )
 
 T = TypeVar("T")
@@ -508,3 +509,17 @@ class GooglePlayClient:
         country: str = None,
     ) -> List[AppOverview]:
         return await self._arun(fetch_promotion(promotion, num, self._locale(lang, country)))
+
+    def events(self, app_id: str, lang: str = None, country: str = None) -> List[AppEvent]:
+        """Fetches the events, offers and major updates that the page of an app announces.
+
+        The list and the details take one request each. Google sometimes sends an empty
+        list by mistake, so an empty one is requested once more. It stays empty when the
+        app announces nothing in the country, and also when there is no such app.
+        """
+        return self._run(fetch_events(app_id, self._locale(lang, country)))
+
+    async def aevents(
+        self, app_id: str, lang: str = None, country: str = None
+    ) -> List[AppEvent]:
+        return await self._arun(fetch_events(app_id, self._locale(lang, country)))

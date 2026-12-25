@@ -2,15 +2,15 @@ import logging
 
 from .client import GooglePlayClient
 from .constants import (
-    Age, AnswerChoice, AppCluster, Availability, Category, Collection, DataCategory, DataPurpose,
-    DataType, DeviceType, Promotion, ReviewSentiment, SitemapKind, Sort, WearOsSupport,
+    Age, AnswerChoice, AppCluster, AppEventKind, Availability, Category, Collection,
+    DataCategory, DataPurpose, DataType, DeviceType, Promotion, ReviewSentiment, SitemapKind, Sort, WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
     ReviewNotFound, RpcError,
 )
 from .models import (
-    AppDetails, AppOverview, CategoryInfo, ChartRank, ChildrenAudience, DataSafety,
+    AppDetails, AppEvent, AppOverview, CategoryInfo, ChartRank, ChildrenAudience, DataSafety,
     DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, HomeRow, PcVersion, PermissionGroup, Review,
     ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SitemapEntry, SystemRequirement, Tag, TeacherNote,
 )
@@ -25,6 +25,7 @@ __all__ = [
     "GooglePlayClient",
     "AnswerChoice",
     "AppCluster",
+    "AppEventKind",
     "Category",
     "Collection",
     "DataCategory",
@@ -47,6 +48,7 @@ __all__ = [
     "ReviewNotFound",
     "RpcError",
     "AppDetails",
+    "AppEvent",
     "AppOverview",
     "CategoryInfo",
     "ChartRank",

@@ -251,3 +251,12 @@ class Promotion(StrEnum):
     CAR_STREAMING = "promotion_android_auto_embedded_streaming"
     TV_GAMES = "promotion_300177e_ATV_smerch_games"
     PC_GAMES = "promotion_battlestar_featured_games"
+
+
+class AppEventKind(StrEnum):
+    # Something that happens in the app for a limited time.
+    EVENT = "event"
+    # A price reduction or another offer.
+    OFFER = "offer"
+    # New content or functions in the app.
+    MAJOR_UPDATE = "major_update"

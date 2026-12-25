@@ -5,8 +5,8 @@ from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
 from .constants import (
-    Age, AnswerChoice, Availability, Category, DataCategory, DataPurpose, DataType, DeviceType,
-    SitemapKind, WearOsSupport,
+    Age, AnswerChoice, AppEventKind, Availability, Category, DataCategory, DataPurpose, DataType,
+    DeviceType, SitemapKind, WearOsSupport,
 )
 
 
@@ -366,3 +366,19 @@ class HomeRow(BaseModel):
     apps: List[AppOverview] = Field(default_factory=list)
     # Page with the full list, when the row has one.
     more_url: Optional[HttpUrl] = None
+
+
+class AppEvent(BaseModel):
+    """An event, offer or major update that the page of an app announces."""
+    id: str
+    url: HttpUrl
+    # `None` for a kind that this version does not know.
+    kind: Optional[AppEventKind] = None
+    # Localized name of the kind, for example `Major update`.
+    kind_text: Optional[str] = None
+    title: str
+    description: Optional[str] = None
+    # Can be in the future.
+    start: Optional[datetime] = None
+    end: Optional[datetime] = None
+    image: Optional[HttpUrl] = None

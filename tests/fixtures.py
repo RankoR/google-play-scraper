@@ -335,6 +335,42 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def app_row_rpc(rpc_id, *entries):
+    """A row on the page of an application, such as its events."""
+    section = [{"4": ["TRACKING"], "53": [list(entries), "Row"]}]
+    return rpc(rpc_id, [None, [None, [section]]])
+
+
+def event_list_rpc(*event_ids):
+    entries = [put([], [2, 1], "Example event") for _ in event_ids]
+    for entry, event_id in zip(entries, event_ids):
+        put(entry, [7, 4, 2], f"/store/apps/eventdetails/{event_id}")
+    return app_row_rpc("ZittHe", *entries)
+
+
+def event(title="Example title", kind=(["now"],)):
+    """The details of an event. `kind` has the field that tells its kind."""
+    entry = []
+    for path, value in [
+        ([1], [title, "Example <3 description"]),
+        ([2, 1, 0], [[1_600_000_000], [1_600_003_600]]),
+        ([3], ["Example kind", kind]),
+        ([4, 0], image("https://example.test/event.png")),
+    ]:
+        put(entry, path, value)
+    return [[None, [[{"36": [None, None, None, None, entry]}]]]]
+
+
+def missing_event(link="/store/apps/eventdetails/notfound"):
+    """The answer for an event that no longer exists."""
+    return put([], [1, 4, 2], link)
+
+
+def events_rpc(*answers):
+    """Answers to the calls of a batch, in order: an event or a status."""
+    return batch_rpc("QegzEc", dict(enumerate(answers)))
+
+
 def promotion_rpc(section):
     return rpc("WY8VIe", [None, [None, [section]]])
 

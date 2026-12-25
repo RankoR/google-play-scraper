@@ -3,7 +3,7 @@
 [![Tests](https://github.com/RankoR/google-play-scraper/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/RankoR/google-play-scraper/actions/workflows/tests.yml)
 [![PyPI version](https://img.shields.io/pypi/v/play-store-scraper-ng.svg)](https://pypi.org/project/play-store-scraper-ng/)
 
-Modern, typed Google Play Store scraper client for Python. Fetch app details, search results, top lists, reviews, and search suggestions with a clean API and Pydantic models.
+Modern, typed Google Play Store scraper client for Python. Fetch app details, search results, charts, similar apps, developers, reviews, events, store pages and sitemaps with a clean API and Pydantic models.
 
 Based on and inspired by the original work at https://github.com/facundoolano/google-play-scraper, reworked with type hints, Pydantic models, and a simpler client API.
 
@@ -11,11 +11,33 @@ Based on and inspired by the original work at https://github.com/facundoolano/go
 ## Features
 
 - Simple high-level client: `GooglePlayClient`
-- Typed data models for responses via Pydantic: `AppDetails`, `AppOverview`, `Review`
-- Search apps, fetch app details, list collections, reviews with pagination, and query suggestions
+- Typed data models for responses via Pydantic
+- Synchronous and asynchronous methods for all data
 - Locale and country support (e.g., `hl=en`, `gl=us`)
 - Optional throttling, proxy support, and SSL verification control
 - Python 3.11+
+
+
+| Data | Method | Result |
+| --- | --- | --- |
+| Details of an app | `app()` | `AppDetails` |
+| Details of many apps | `apps()` | list of `AppDetails` or errors |
+| Rating and screenshots by device | `device_details()` | list of `DeviceDetails` |
+| Events and offers of an app | `events()` | list of `AppEvent` |
+| Editorial stories about an app | `stories()` | list of `EditorialStory` |
+| Search | `search()` | list of `AppOverview` |
+| Search suggestions | `suggest()` | list of `str` |
+| Charts | `list()` | list of `AppOverview` |
+| Similar apps | `similar()` | list of `AppOverview` |
+| Apps of a developer | `developer_apps()` | list of `AppOverview` |
+| Profile of a developer | `developer()` | `Developer` or `None` |
+| Reviews | `reviews()` | list of `Review`, and a token |
+| One review | `review()` | `Review` |
+| Versions of a review | `review_history()` | list of `ReviewVersion` |
+| Home and category pages | `home()` | list of `HomeRow` |
+| Promotions, such as pre-registration | `promotion()` | list of `AppOverview` |
+| Categories | `categories()` | list of `CategoryInfo` |
+| Sitemaps of the whole catalogue | `sitemap_index()`, `sitemap()` | list of `str`, list of `SitemapEntry` |
 
 
 ## Installation
@@ -46,15 +68,9 @@ for app in results:
     print(app.title, app.score)
 ```
 
-Search includes a featured app card before the ordinary results when Play
-shows one. Apps are deduplicated by package ID before applying `num`. The
-returned order describes the fetched web page, not a guaranteed ranking on
-every user's device; country, language and personalization can affect it.
-
-
 ## Async Usage
 
-The client also supports `async` usage with `httpx`. Async methods are prefixed with 'a' (e.g., `app` -> `aapp`). All synchronous methods have an asynchronous equivalent.
+The client also supports `async` usage with `httpx`. Async methods are prefixed with 'a' (e.g., `app` -> `aapp`). Every method has such a twin with the same arguments.
 
 ```python
 import asyncio
@@ -106,13 +122,13 @@ from google_play_scraper import GooglePlayClient
 client = GooglePlayClient(
     country="us",                 # default country code for requests
     lang="en",                    # default language for responses
-    proxies={"https": "http://host:port"},  # optional proxies for requests.Session
-    throttle_requests_per_second=2,            # optional rate limit
+    proxies={"https": "http://host:port"},  # optional proxies
+    throttle_requests_per_second=2,         # optional rate limit
     verify_ssl=True               # set to False to skip SSL verification (not recommended)
 )
 ```
 
-Parameters may be overridden per-call where supported (see below).
+`country` and `lang` can be overridden in each call.
 
 
 ### Get app details
@@ -132,7 +148,36 @@ print(app.updated)
 print(app.screenshots[:3])
 ```
 
-Returns an `AppDetails` model (extends `AppOverview`).
+Returns an `AppDetails` model (extends `AppOverview`). Besides the texts, numbers and images of the listing it has:
+
+- `data_safety`: the declaration of the developer about shared and collected data
+- `permissions`, `signing_certificates`, `target_sdk`, `min_sdk` and `version`
+- `countries` where the app is offered, `availability`, `wear_os` and `pc_version`
+- `price`, `sale`, `in_app_price_range`, `contains_ads` and `in_play_pass`
+- `chart_rank`, `tags`, `children`, `content_descriptors` and `is_government`
+- `developer_id`, `developer_legal`, `developer_phone` and other contacts
+
+A field is `None` or empty when Google sends nothing for it. Many of them depend on the country. When Google translated the description by machine, `description` has the translation, and `description_translation` the original.
+
+Google refuses the details call at times. Then the page of the website is read instead, and `from_web_page` is `True`. The page has no `data_safety`, `signing_certificates`, `countries` and `wear_os`.
+
+
+### Get details of many apps
+
+```python
+from google_play_scraper import GooglePlayClient, GooglePlayError
+
+client = GooglePlayClient()
+app_ids = ["com.spotify.music", "com.example.missing.app"]
+
+for app_id, app in zip(app_ids, client.apps(app_ids)):
+    if isinstance(app, GooglePlayError):
+        print(app_id, "failed:", app)
+    else:
+        print(app_id, app.title)
+```
+
+One request has up to 50 apps. The result has one entry for each ID, in the same order. An app that is missing or cannot be read is an error in its place, not an exception.
 
 
 ### Search
@@ -141,7 +186,7 @@ Returns an `AppDetails` model (extends `AppOverview`).
 from google_play_scraper import GooglePlayClient
 
 client = GooglePlayClient()
-apps = client.search("timer", num=20, price="all", lang="en", country="us")
+apps = client.search("timer", num=100, price="all", lang="en", country="us")
 for a in apps:
     # a is AppOverview
     print(a.app_id, a.title, a.score)
@@ -149,9 +194,9 @@ for a in apps:
 
 `price` can be one of: `"all"` (default), `"free"`, `"paid"`.
 
-`num` caps the results. Google Play serves search results as a single page and no
-longer offers a "next page" for them, so a query yields roughly 20-30 apps no matter
-how large `num` is.
+`num` caps the results. Google returns at most about 250 apps for a term, 50 with each request.
+
+A featured app, which Play shows above the ordinary results for some terms, comes first. Apps are deduplicated by ID before applying `num`. The order is not a guaranteed ranking on every user's device; country, language and personalization can affect it.
 
 
 ### List collections
@@ -173,7 +218,24 @@ for app in top_free_tools:
     print(app.title, app.score)
 ```
 
-See `google_play_scraper.constants` for available `Category`, `Collection`, and `Age` values.
+A chart has at most 200 apps. Besides `TOP_FREE`, `TOP_PAID` and `GROSSING` there are `TOP_NEW_FREE`, `TOP_NEW_PAID` and `TRENDING`. `age` works with the `FAMILY` categories. A category or chart that the enums do not have can be passed as plain text; an unknown one is usually an empty list.
+
+
+### Similar apps and developers
+
+```python
+from google_play_scraper import AppCluster, GooglePlayClient
+
+client = GooglePlayClient()
+similar = client.similar("com.mojang.minecraftpe", num=50)
+siblings = client.similar("com.mojang.minecraftpe", AppCluster.SAME_DEVELOPER)
+
+developer_id = client.app("com.google.android.apps.maps").developer_id
+apps = client.developer_apps(developer_id, num=100)
+profile = client.developer(developer_id)
+```
+
+Developers are found by the numeric ID, which only the app details have. Google lists at most about 150 apps of a developer, and only those of the country. An unknown ID gives an empty list. `developer()` returns `None` for the many developers without a branded page.
 
 
 ### Reviews with pagination
@@ -204,6 +266,94 @@ if next_token:
 ```
 
 
+Reviews can be filtered:
+
+```python
+from google_play_scraper import DeviceType, GooglePlayClient, ReviewSentiment
+
+client = GooglePlayClient()
+app_id = "com.whatsapp"
+
+client.reviews(app_id, score=1, device_type=DeviceType.TABLET)
+client.reviews(app_id, sentiment=ReviewSentiment.CRITICAL, app_version_code=262510000)
+client.reviews(app_id, device_codename="oriole")      # Build.DEVICE of a Pixel 6
+client.reviews(app_id, keyword="battery", lang="de")  # German reviews
+```
+
+- Pass the same order and filters with a `pagination_token`. The token does not hold the filters.
+- `keyword` works only with the country `us`; `lang` still selects the reviews.
+- These pairs raise `ValueError`, because Google rejects them or ignores a part: `score` with `sentiment`, `device_type` with `device_codename`, and `keyword` with `app_version_code` or `Sort.RATING`.
+- `num` can be from 1 to 4500.
+- An app that does not exist has an empty list of reviews.
+
+
+### One review and its history
+
+```python
+from google_play_scraper import GooglePlayClient
+
+client = GooglePlayClient()
+reviews, _ = client.reviews("com.whatsapp", num=1)
+review = client.review("com.whatsapp", reviews[0].id)
+for version in client.review_history("com.whatsapp", review.id):
+    print(version.date, version.score, version.text)
+```
+
+The versions are sorted newest first. About half of the histories have a date only for the current version.
+
+
+### Events, stories and devices
+
+```python
+from google_play_scraper import GooglePlayClient
+
+client = GooglePlayClient()
+for event in client.events("com.mojang.minecraftpe"):
+    print(event.kind, event.title, event.start, event.end)
+for story in client.stories("com.spotify.music"):
+    print(story.title, story.url)
+for details in client.device_details("com.spotify.music"):
+    print(details.device, details.score, len(details.screenshots))
+```
+
+`device_details()` has one entry for every `DeviceType`. The rating is `None` when Google has none for the type.
+
+
+### Store pages, promotions and categories
+
+```python
+from google_play_scraper import Category, DeviceType, GooglePlayClient, Promotion
+
+client = GooglePlayClient()
+for row in client.home(Category.GAME, device=DeviceType.TV, num=10):
+    print(row.title, [app.title for app in row.apps])
+
+games = client.promotion(Promotion.PRE_REGISTRATION_GAMES, num=100)
+
+for info in client.categories():
+    print(info.category, info.name, info.parent)
+```
+
+- Google composes the pages of `home()` anew for each visit. Do not use them as a ranking; `list()` reads the charts.
+- Devices other than phones have only the pages `APPLICATION` and `GAME`, and a PC only `GAME`.
+- Google does not document the promotions and can drop them at any time. Then the list is empty. Any ID from a link `https://play.google.com/store/apps/collection/<ID>` works as plain text.
+
+
+### Sitemaps
+
+```python
+from google_play_scraper import GooglePlayClient
+
+client = GooglePlayClient(throttle_requests_per_second=2)
+files = client.sitemap_index()
+for page in client.sitemap(files[0]):
+    if page.app_id:
+        print(page.app_id)
+```
+
+This is the only source with all apps of the store. There are about 90,000 files of about 250 KB, together about 20 GB. A file lists about 400 pages, and about 50 of them are apps. File names change with every build of the catalogue, so read the index again before each run.
+
+
 ### Search suggestions
 
 ```python
@@ -219,30 +369,43 @@ print(suggestions)
 
 All return types are validated Pydantic models that are easy to consume and serialize.
 
-- `AppOverview`: minimal data used in lists/search (e.g., `title`, `app_id`, `score`, `icon`, `developer`). `developer_id` is only populated by `app()` — Play omits it from list and search payloads
-- `AppDetails`: extends `AppOverview` with rich metadata (e.g., `description`, `installs`, `histogram`, `price`, `genre`, `screenshots`, `updated`)
-- `Review`: normalized review entry (`score`, `text`, `user_name`, `thumbs_up`, dates, developer reply info)
+- `AppOverview`: the fields of the apps in all lists, such as `app_id`, `title`, `developer`, `score`, `price`, `installs`, `genre`, `description` and `screenshots`. `summary` and `developer_id` are only in the details, because Google leaves them out of the lists
+- `AppDetails`: extends `AppOverview` with the complete data of `app()` and `apps()`
+- `Review`: `score`, `text`, `date`, `user_name`, `thumbs_up`, `version`, `device_type`, `edited`, the reply of the developer, and answers to the questions of Google
+
+Texts are plain text. `description_html` keeps the markup of a description. Dates are in the local time zone of your system, without a time zone in the value.
+
+Enums have the value `UNKNOWN`, or the field is `None`, when Google sends something that this version does not know.
 
 See `google_play_scraper/models.py` for full fields.
 
 
 ## Constants
 
-Import enums to control listing and sorting:
+Import enums to select what you need:
 
 ```python
-from google_play_scraper import Category, Collection, Sort, Age
+from google_play_scraper import (
+    Age, AppCluster, Category, Collection, DeviceType, Promotion, ReviewSentiment, Sort,
+)
 ```
+
+They are strings, so `"tablet"` works in place of `DeviceType.TABLET`. Only `Sort` has numbers.
 
 
 ## Error handling
 
-Common exceptions:
+All errors of the library are a `GooglePlayError`:
 
-- `AppNotFound`: App ID does not exist or could not be parsed
-- `ParsingError`: Unexpected response structure
-- `QuotaExceeded`: Rate-limited or temporarily blocked by Google
-- `GooglePlayError`: Base class for library errors
+- `AppNotFound`: there is no such app. Google gives the same answer for an app that is blocked in the country
+- `ReviewNotFound`: the app has no such review
+- `QuotaExceeded`: Google blocks the request with status 429 or 503 or with a captcha
+- `NetworkError`: the connection failed or timed out
+- `HttpStatusError`: any other HTTP status, with the number in `status_code`
+- `RpcError`: Google rejected the call, with its status in `code`
+- `ParsingError`: the answer has an unknown format, so Google may have changed it
+
+Invalid arguments raise `ValueError` before any request. Single entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.
 
 Handle errors explicitly:
 
@@ -279,21 +442,20 @@ except GooglePlayError as e:
 
 See the `demo/` directory for runnable examples.
 
-Sync demos:
+Each one is in `demo/sync/` and in `demo/async/`:
 
-- `demo/sync/demo_app.py` — fetch app details
-- `demo/sync/demo_search.py` — search apps
-- `demo/sync/demo_list.py` — list collections and categories
-- `demo/sync/demo_reviews.py` — fetch reviews with pagination
-- `demo/sync/demo_suggest.py` — query suggestions
-
-Async demos:
-
-- `demo/async/demo_app.py` — fetch app details
-- `demo/async/demo_search.py` — search apps
-- `demo/async/demo_list.py` — list collections and categories
-- `demo/async/demo_reviews.py` — fetch reviews with pagination
-- `demo/async/demo_suggest.py` — query suggestions
+- `demo_app.py` — fetch app details
+- `demo_apps.py` — fetch the details of many apps
+- `demo_app_page.py` — events, stories and devices of an app
+- `demo_search.py` — search apps
+- `demo_list.py` — list collections and categories
+- `demo_similar.py` — similar apps and others of the same developer
+- `demo_developer.py` — profile and apps of a developer
+- `demo_reviews.py` — fetch reviews with pagination
+- `demo_review_filters.py` — filter reviews and read the history of one
+- `demo_suggest.py` — query suggestions
+- `demo_store.py` — home page, promotions and categories
+- `demo_sitemap.py` — read the sitemaps of the catalogue
 
 Run with:
 

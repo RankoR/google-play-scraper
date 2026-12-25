@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, Mock, patch
 import httpx
 
 from google_play_scraper.exceptions import (
-    AppNotFound,
+    HttpStatusError,
+    NetworkError,
     QuotaExceeded,
-    GooglePlayError,
 )
 from google_play_scraper.internal.request import Requester
 
@@ -24,6 +24,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session)
@@ -75,6 +76,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session, lang="en", country="us")
@@ -95,6 +97,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session, lang="pt", country="br")
@@ -108,7 +111,7 @@ class RequesterRequestTest(unittest.TestCase):
         self.assertEqual(sent_params["x"], 1)
 
     @patch.object(Requester, "_wait_for_throttle", autospec=True)
-    def test_http_error_404_raises_app_not_found_with_url(self, _wait_mock):
+    def test_http_error_404_reports_its_status(self, _wait_mock):
         session = Mock(spec=httpx.Client)
         response = Mock()
         request = httpx.Request("GET", "https://example.test")
@@ -122,10 +125,10 @@ class RequesterRequestTest(unittest.TestCase):
 
         requester = self._make_requester(session=session)
 
-        with self.assertRaises(AppNotFound) as ctx:
+        with self.assertRaises(HttpStatusError) as ctx:
             requester.request("GET", "/notfound")
 
-        self.assertIn(f"{Requester.BASE_URL}/notfound", str(ctx.exception))
+        self.assertEqual(ctx.exception.status_code, 404)
 
     @patch.object(Requester, "_wait_for_throttle", autospec=True)
     def test_http_error_429_or_503_raise_quota_exceeded(self, _wait_mock):
@@ -148,7 +151,7 @@ class RequesterRequestTest(unittest.TestCase):
                     requester.request("GET", "/quota")
 
     @patch.object(Requester, "_wait_for_throttle", autospec=True)
-    def test_http_error_other_raises_google_play_error_with_code(self, _wait_mock):
+    def test_http_error_other_reports_its_status(self, _wait_mock):
         session = Mock(spec=httpx.Client)
         response = Mock()
         request = httpx.Request("GET", "https://example.test")
@@ -162,20 +165,20 @@ class RequesterRequestTest(unittest.TestCase):
 
         requester = self._make_requester(session=session)
 
-        with self.assertRaises(GooglePlayError) as ctx:
+        with self.assertRaises(HttpStatusError) as ctx:
             requester.request("GET", "/err")
 
         self.assertIn("HTTP Error 500", str(ctx.exception))
 
     @patch.object(Requester, "_wait_for_throttle", autospec=True)
-    def test_request_exception_translates_to_google_play_error(self, _wait_mock):
+    def test_request_exception_translates_to_network_error(self, _wait_mock):
         session = Mock(spec=httpx.Client)
         # Simulate network-level exception from session.request itself
         session.request.side_effect = httpx.TimeoutException("read timed out")
 
         requester = self._make_requester(session=session)
 
-        with self.assertRaises(GooglePlayError) as ctx:
+        with self.assertRaises(NetworkError) as ctx:
             requester.request("GET", "/timeout")
 
         self.assertIn("Network error: ", str(ctx.exception))
@@ -255,6 +258,7 @@ class RequesterAsyncRequestTest(unittest.IsolatedAsyncioTestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         async_session.request.return_value = response
 
         requester = self._make_requester(

@@ -15,17 +15,17 @@ class ModelsAppDetailsTest(unittest.TestCase):
         self.assertEqual(model.title, "Example App")
 
         # Key defaults
-        self.assertEqual(model.description, "")
-        self.assertEqual(model.description_html, "")
-        self.assertEqual(model.installs, "0")
+        self.assertIsNone(model.description)
+        self.assertIsNone(model.description_html)
+        self.assertIsNone(model.installs)
         self.assertEqual(model.min_installs, 0)
         self.assertEqual(model.max_installs, 0)
         self.assertEqual(model.ratings, 0)
         self.assertEqual(model.reviews, 0)
-        self.assertEqual(model.price, 0.0)
-        self.assertTrue(model.available)
+        self.assertIsNone(model.price)
+        self.assertIsNone(model.available)
         self.assertFalse(model.offers_iap)
-        self.assertEqual(model.android_version, "VARY")
+        self.assertIsNone(model.android_version)
 
         # Collections default factories
         self.assertEqual(model.histogram, {})

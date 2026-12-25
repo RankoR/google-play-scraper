@@ -1,10 +1,44 @@
 import asyncio
+import gzip
+import io
 import time
+import zlib
 from typing import Optional, Any, Dict
 
 import httpx
 
-from google_play_scraper.exceptions import GooglePlayError, AppNotFound, QuotaExceeded
+from google_play_scraper.exceptions import (
+    GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
+)
+
+# No text starts with these bytes.
+GZIP_MAGIC = b"\x1f\x8b"
+
+# A sitemap file unpacks to about 8 MB. The limit keeps a small file from filling the memory.
+MAX_UNPACKED_SIZE = 64 * 1024 * 1024
+
+
+def _leads_to_captcha(response: httpx.Response) -> bool:
+    """Tells whether a response redirects to the captcha page for blocked callers.
+
+    Only the path counts, because Google has this page on several hosts.
+    """
+    if not response.has_redirect_location:
+        return False
+    # httpx has already rejected an invalid address as a failed request.
+    return httpx.URL(response.headers["Location"]).path.startswith("/sorry/")
+
+
+def _unpack(content: bytes) -> str:
+    """Unpacks a file that is gzip itself, unlike a body compressed for the transfer."""
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(content)) as file:
+            unpacked = file.read(MAX_UNPACKED_SIZE + 1)
+    except (EOFError, OSError, zlib.error) as error:
+        raise ParsingError(f"Invalid gzip file: {error}") from error
+    if len(unpacked) > MAX_UNPACKED_SIZE:
+        raise ParsingError(f"The gzip file unpacks to more than {MAX_UNPACKED_SIZE} bytes")
+    return unpacked.decode("utf-8", "replace")
 
 
 class Requester:
@@ -13,7 +47,7 @@ class Requester:
     def __init__(
             self,
             session: httpx.Client,
-            throttle: Optional[int],
+            throttle: Optional[float],
             default_lang: str,
             default_country: str,
             async_session: Optional[httpx.AsyncClient] = None,
@@ -35,7 +69,7 @@ class Requester:
             "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         }
 
-    def _merge_locale_params(self, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    def merge_locale_params(self, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         merged = {} if params is None else params.copy()
 
         # Client methods pass `hl`/`gl` through even when the caller does not override
@@ -68,37 +102,16 @@ class Requester:
             path: str,
             params: Dict[str, Any] = None,
             data: Any = None,
-            headers: Optional[Dict[str, str]] = None
+            headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
         self._wait_for_throttle()
-
-        url = f"{self.BASE_URL}{path}"
-        final_headers = self._headers.copy()
-        if headers:
-            final_headers.update(headers)
-
-        params = self._merge_locale_params(params)
-
+        arguments = self._arguments(method, path, params, data, headers, localized)
         try:
-            response = self._session.request(
-                method=method,
-                url=url,
-                params=params,
-                data=data,
-                headers=final_headers
-            )
-            response.raise_for_status()
-            return response.text
-
-        except httpx.HTTPStatusError as e:
-            code = e.response.status_code
-            if code == 404:
-                raise AppNotFound(f"App not found: {url}") from e
-            if code == 429 or code == 503:
-                raise QuotaExceeded("Too many requests or server unavailable.") from e
-            raise GooglePlayError(f"HTTP Error {code}") from e
-        except httpx.RequestError as e:
-            raise GooglePlayError(f"Network error: {str(e)}") from e
+            response = self._session.request(**arguments)
+        except httpx.RequestError as error:
+            raise NetworkError(f"Network error: {error}") from error
+        return self._body(response)
 
     async def arequest(
             self,
@@ -107,54 +120,68 @@ class Requester:
             params: Dict[str, Any] = None,
             data: Any = None,
             headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
         if self._async_session is None:
             raise GooglePlayError("Async session is not configured for this Requester")
 
         await self._await_for_throttle()
-
-        url = f"{self.BASE_URL}{path}"
-        final_headers = self._headers.copy()
-        if headers:
-            final_headers.update(headers)
-
-        params = self._merge_locale_params(params)
-
+        arguments = self._arguments(method, path, params, data, headers, localized)
         try:
-            response = await self._async_session.request(
-                method=method,
-                url=url,
-                params=params,
-                data=data,
-                headers=final_headers,
-            )
+            response = await self._async_session.request(**arguments)
+        except httpx.RequestError as error:
+            raise NetworkError(f"Network error: {error}") from error
+        return self._body(response)
+
+    def _arguments(
+            self,
+            method: str,
+            path: str,
+            params: Optional[Dict[str, Any]],
+            data: Any,
+            headers: Optional[Dict[str, str]],
+            localized: bool,
+    ) -> Dict[str, Any]:
+        return {
+            "method": method,
+            "url": f"{self.BASE_URL}{path}",
+            "params": self.merge_locale_params(params) if localized else params,
+            "data": data,
+            "headers": {**self._headers, **(headers or {})},
+        }
+
+    @staticmethod
+    def _body(response: httpx.Response) -> str:
+        try:
             response.raise_for_status()
-            return response.text
-        except httpx.HTTPStatusError as e:
-            code = e.response.status_code
-            if code == 404:
-                raise AppNotFound(f"App not found: {url}") from e
-            if code == 429 or code == 503:
-                raise QuotaExceeded("Too many requests or server unavailable.") from e
-            raise GooglePlayError(f"HTTP Error {code}") from e
-        except httpx.RequestError as e:
-            raise GooglePlayError(f"Network error: {str(e)}") from e
+        except httpx.HTTPStatusError as error:
+            code = error.response.status_code
+            if code in (429, 503) or _leads_to_captcha(error.response):
+                raise QuotaExceeded("Too many requests or server unavailable.") from error
+            raise HttpStatusError(code) from error
+        if response.content.startswith(GZIP_MAGIC):
+            return _unpack(response.content)
+        return response.text
 
     def get(
             self,
             path: str,
             params: Dict[str, Any] = None,
-            headers: Optional[Dict[str, str]] = None
+            headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
-        return self.request("GET", path, params=params, headers=headers)
+        return self.request("GET", path, params=params, headers=headers, localized=localized)
 
     async def aget(
             self,
             path: str,
             params: Dict[str, Any] = None,
             headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
-        return await self.arequest("GET", path, params=params, headers=headers)
+        return await self.arequest(
+            "GET", path, params=params, headers=headers, localized=localized
+        )
 
     def post(
             self,

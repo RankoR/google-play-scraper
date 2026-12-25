@@ -1,149 +1,132 @@
-import unittest
-from unittest.mock import Mock, patch
+import pytest
 
-from google_play_scraper.client import GooglePlayClient
-from tests.fixtures import make_app_entry
-
-
-class ClientListTest(unittest.TestCase):
-    def setUp(self):
-        self.client = GooglePlayClient()
-
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    @patch("google_play_scraper.client.Requester.post")
-    def test_request_formation_and_optional_age(self, mock_post, mock_parse):
-        # Return empty parsed data to finish early
-        mock_post.return_value = "OK"
-        mock_parse.return_value = []
-
-        res = self.client.list(
-            collection="collX",
-            category="catY",
-            age="AGE_PARAM",
-            num=7,
-            lang="en",
-            country="us",
-        )
-
-        self.assertEqual(res, [])
-
-        # Verify Requester.post call shape
-        (url,), kwargs = mock_post.call_args
-        self.assertEqual(url, "/_/PlayStoreUi/data/batchexecute")
-
-        # headers include the explicit Content-Type
-        self.assertIn("headers", kwargs)
-        self.assertEqual(
-            kwargs["headers"].get("Content-Type"),
-            "application/x-www-form-urlencoded;charset=UTF-8",
-        )
-
-        # params include rpcids and passthrough of lang/country and optional age
-        params = kwargs.get("params")
-        self.assertIsInstance(params, dict)
-        self.assertEqual(params.get("rpcids"), "vyAe2")
-        self.assertEqual(params.get("hl"), "en")
-        self.assertEqual(params.get("gl"), "us")
-        self.assertEqual(params.get("age"), "AGE_PARAM")
-
-        # payload is a string; optionally ensure our provided values are present
-        data = kwargs.get("data")
-        self.assertIsInstance(data, str)
-        self.assertIn("collX", data)
-        self.assertIn("catY", data)
-        self.assertIn("7", data)
-
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    @patch("google_play_scraper.client.Requester.post")
-    def test_happy_path_extracts_app_overview_fields(self, mock_post, mock_parse):
-        mock_post.return_value = "OK"
-
-        apps_list = [
-            make_app_entry("com.example.one", "One"),
-            make_app_entry("com.example.two", "Two", 1990000, "$1.99"),
-        ]
-
-        arr_with_29 = [None] * 29
-        arr_with_29[28] = [apps_list]  # [28][0] -> apps_list
-
-        # Make data so that data[0][1][0][28][0] == apps_list
-        data = [[None, [arr_with_29]]]
-
-        mock_parse.return_value = data
-
-        results = self.client.list(num=5)
-
-        self.assertEqual(len(results), 2)
-
-        r1, r2 = results
-        # First app
-        self.assertEqual(r1.app_id, "com.example.one")
-        self.assertEqual(r1.title, "One")
-        self.assertEqual(str(r1.icon), "https://img.test/icon.png")
-        self.assertEqual(r1.developer, "One Dev")
-        # Play does not ship a developer id in list/search entries.
-        self.assertIsNone(r1.developer_id)
-        self.assertTrue(r1.free)
-        self.assertEqual(r1.summary, "One summary")
-        self.assertEqual(r1.score_text, "4.5")
-        self.assertEqual(r1.score, 4.5)
-
-        # Second app
-        self.assertEqual(r2.app_id, "com.example.two")
-        self.assertEqual(r2.title, "Two")
-        self.assertFalse(r2.free)
-        self.assertEqual(r2.price_text, "$1.99")
-        self.assertEqual(r2.summary, "Two summary")
-
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    @patch("google_play_scraper.client.Requester.post")
-    def test_parsed_data_empty_returns_empty(self, mock_post, mock_parse):
-        mock_post.return_value = "OK"
-        mock_parse.return_value = []
-        self.assertEqual(self.client.list(), [])
-
-    @patch("google_play_scraper.client.ElementSpec.extract", side_effect=Exception("boom"))
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    @patch("google_play_scraper.client.Requester.post")
-    def test_extract_exception_returns_empty(self, mock_post, mock_parse, _mock_extract):
-        mock_post.return_value = "OK"
-        # Any non-empty value to reach the extract call
-        mock_parse.return_value = [1]
-        self.assertEqual(self.client.list(), [])
-
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    @patch("google_play_scraper.client.Requester.post")
-    def test_apps_root_falsy_returns_empty(self, mock_post, mock_parse):
-        mock_post.return_value = "OK"
-
-        # Construct data where [0,1,0,28,0] exists but is empty list -> falsy
-        arr_with_29 = [None] * 29
-        arr_with_29[28] = [[]]
-        data = [[None, [arr_with_29]]]
-        mock_parse.return_value = data
-
-        self.assertEqual(self.client.list(), [])
-
-    @patch("google_play_scraper.client.ScriptDataParser.parse_batchexecute_response")
-    def test_list_uses_client_default_locale_when_call_does_not_override(self, mock_parse):
-        mock_parse.return_value = []
-
-        response = Mock()
-        response.raise_for_status.return_value = None
-        response.text = "OK"
-
-        client = GooglePlayClient(country="br", lang="pt")
-        client._requester._session = Mock()
-        client._requester._session.request.return_value = response
-
-        results = client.list()
-
-        self.assertEqual(results, [])
-
-        call_kwargs = client._requester._session.request.call_args.kwargs
-        self.assertEqual(call_kwargs["params"]["hl"], "pt")
-        self.assertEqual(call_kwargs["params"]["gl"], "br")
+from google_play_scraper import Age, Category, Collection, ParsingError
+from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, image, put, rpc, sale_offer
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_reads_the_cards(play):
+    first = card("com.example.one", "One", "Listed &amp; great<br><b>App</b>")
+    second = card("com.example.two", "Two")
+    second[8][1][0] = [1_990_000, "USD", "$1.99"]
+    one, two = play.answer(chart_rpc([first, second])).list()
+    assert (one.app_id, one.title) == ("com.example.one", "One")
+    assert str(one.icon) == "https://example.test/icon.png"
+    assert (one.developer, one.developer_id) == ("Example Developer", None)
+    assert (one.score, one.score_text) == (4.2, "4.2")
+    assert (one.free, one.price, one.price_text, one.sale) == (True, 0.0, "", None)
+    assert (one.in_app_price_range, one.in_play_pass) == ("$0.99 - $9.99 per item", False)
+    assert one.description == "Listed & great\r\nApp"
+    assert one.description_html == "Listed &amp; great<br><b>App</b>"
+    assert one.summary is None
+    assert (one.genre, one.installs, one.content_rating) == ("Tools", "1,000+", "Everyone")
+    assert str(one.header_image) == "https://example.test/header.png"
+    assert [str(shot) for shot in one.screenshots] == [
+        "https://example.test/shot-1.png", "https://example.test/shot-2.png",
+    ]
+    assert str(one.video) == "https://example.test/video"
+    assert (two.free, two.price, two.currency, two.price_text) == (False, 1.99, "USD", "$1.99")
+
+
+def test_a_card_with_only_an_id_and_a_title_is_readable(play):
+    bare = [["com.example.bare", 7], None, [], "Bare", [], "", {"13": []}]
+    (app,) = play.answer(chart_rpc([bare])).list()
+    assert app.model_dump(exclude_none=True) == {
+        "app_id": "com.example.bare", "title": "Bare", "screenshots": [], "in_play_pass": False,
+    }
+
+
+def test_a_paid_application_can_be_free_during_a_sale(play):
+    entry = card("com.example.one")
+    entry[8] = sale_offer(price=0, discount=100)
+    put(entry, [33], [[["playpass_family", 39]]])
+    (app,) = play.answer(chart_rpc([entry])).list()
+    assert (app.free, app.sale.original_price, app.sale.discount_percent) == (True, 1.99, 100)
+    assert app.in_play_pass is True
+
+
+def test_a_chart_keeps_the_header_image_among_the_screenshots(play):
+    entry = card("com.example.one")
+    entry[2] = [image("https://example.test/header.png")]
+    (app,) = play.answer(chart_rpc([entry])).list()
+    assert app.screenshots == [app.header_image]
+
+
+def test_a_folded_card_reads_the_same(play):
+    positional, folded = card("com.example.one"), fold(card("com.example.one"), 4)
+    one, other = play.answer(chart_rpc([positional, folded])).list()
+    assert one == other
+
+
+def test_sends_the_chart_and_the_locale(play):
+    play.answer(chart_rpc([]))
+    play.list(Collection.TOP_PAID, Category.TOOLS, num=7, lang="pt", country="br")
+    (request,) = play.requests
+    assert (request.method, request.path) == ("POST", "/_/PlayStoreUi/data/batchexecute")
+    assert request.params == {"rpcids": "vyAe2", "hl": "pt", "gl": "br"}
+    (call,) = request.calls
+    assert (call.rpc_id, call.tag) == ("vyAe2", "generic")
+    assert call.arguments == [
+        [None, [[8, [20, 7]], None, None, [113]], [2, "topselling_paid", "TOOLS"]]
+    ]
+
+
+def test_the_new_charts_and_categories_have_the_values_of_google():
+    charts = [Collection.TOP_NEW_FREE, Collection.TOP_NEW_PAID, Collection.TRENDING]
+    assert charts == ["topselling_new_free", "topselling_new_paid", "movers_shakers"]
+    assert Category.ANDROID_AUTO == "ANDROID_AUTO_PROJECTED"
+    assert [category for category in Category if category.startswith("FAMILY_")] == [
+        "FAMILY_ACTION", "FAMILY_BRAINGAMES", "FAMILY_CREATE", "FAMILY_EDUCATION",
+        "FAMILY_MUSICVIDEO", "FAMILY_PRETEND",
+    ]
+
+
+def test_sends_plain_values_for_the_chart(play):
+    play.answer(chart_rpc([])).list("topselling_new_chart", "NEW_CATEGORY")
+    assert play.requests[0].calls[0].arguments[0][2] == [2, "topselling_new_chart", "NEW_CATEGORY"]
+
+
+@pytest.mark.parametrize(
+    "age, code",
+    [(Age.FIVE_UNDER, 2), (Age.SIX_EIGHT, 3), (Age.NINE_UP, 4), ("AGE_RANGE2", 3)],
+)
+def test_sends_the_age_range_inside_the_call(play, age, code):
+    play.answer(chart_rpc([])).list(category=Category.FAMILY, age=age)
+    (request,) = play.requests
+    assert "age" not in request.params
+    assert request.calls[0].arguments[0][2] == [2, "topselling_free", "FAMILY", code]
+
+
+def test_an_unknown_age_range_is_rejected_without_a_request(play):
+    with pytest.raises(ValueError, match="AGE_RANGE9"):
+        play.list(age="AGE_RANGE9")
+
+
+@pytest.mark.parametrize("num", [0, -1])
+def test_a_limit_without_results_needs_no_request(play, num):
+    assert play.list(num=num) == []
+
+
+def test_skips_a_card_without_an_id_or_a_title(play, caplog):
+    cards = [card(None), card("com.example.untitled", None), card("com.example.one"), "x"]
+    assert [app.app_id for app in play.answer(chart_rpc(cards)).list()] == ["com.example.one"]
+    assert len(caplog.records) == 3
+
+
+@pytest.mark.parametrize("answer", [[EMPTY_PAGE]])
+def test_an_empty_chart_has_no_applications(play, answer):
+    assert play.answer(rpc("vyAe2", answer)).list() == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "not an answer",
+        rpc("vyAe2", []),
+        rpc("vyAe2", [[]]),
+        rpc("vyAe2", [[None, [[["unknown"]]]]]),
+        chart_rpc([["moved"], ["moved"]]),
+    ],
+)
+def test_an_unknown_format_is_an_error(play, body):
+    with pytest.raises(ParsingError):
+        play.answer(body).list()

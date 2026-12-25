@@ -1,6 +1,9 @@
 import json
 import re
-from typing import Any
+from typing import Any, Dict, Iterator, List, Union
+
+from .extractor import at
+from ..exceptions import GooglePlayError, ParsingError, RpcError
 
 
 class ScriptDataParser:
@@ -51,50 +54,72 @@ class ScriptDataParser:
 
         return data_map
 
-    @staticmethod
-    def parse_batchexecute_response(response_text: str) -> list[Any]:
-        """
-        Parses the batchexecute RPC response.
-        Handles both clean JSON and chunked/streamed formats (prefixed with lengths).
-        """
-        if response_text.startswith(")]}'"):
-            response_text = response_text[4:].strip()
 
-        # Strategy 1: Try parsing the whole text as JSON
+def parse_rpc_response(body: str, rpc_id: str, operation: str) -> Any:
+    """Decodes the answer to the call `rpc_id` of a batchexecute response."""
+    for row in _rpc_rows(body):
+        if row[1:2] == [rpc_id]:
+            return _rpc_payload(row, operation)
+    raise ParsingError(f"Unexpected {operation} response: no answer to {rpc_id}")
+
+
+def parse_rpc_batch(
+    body: str, rpc_id: str, count: int, operation: str
+) -> List[Union[Any, GooglePlayError]]:
+    """Decodes the answers to `count` calls of `rpc_id` in one request, in their order.
+
+    Google answers in any order, with the position of the call as the tag. A call
+    that failed or has no answer has an error in its place.
+    """
+    rows: Dict[str, list] = {}
+    for row in _rpc_rows(body):
+        if row[1:2] == [rpc_id]:
+            rows.setdefault(str(row[-1]), row)
+    if not rows:
+        raise ParsingError(f"Unexpected {operation} response: no answer to {rpc_id}")
+    answers = []
+    for position in range(count):
         try:
-            return ScriptDataParser._extract_inner_data(json.loads(response_text))
-        except json.JSONDecodeError:
-            pass
+            answers.append(_rpc_payload(rows.get(str(position), []), operation))
+        except (ParsingError, RpcError) as error:
+            answers.append(error)
+    return answers
 
-        # Strategy 2: Handle chunked format (Length \n JSON \n Length \n JSON)
-        # We look for the chunk containing the standard envelope [["wrb.fr", ...]]
-        lines = response_text.splitlines()
-        for line in lines:
-            line = line.strip()
-            # Fast check: valid envelopes usually start with [[
-            if not line.startswith("[["):
-                continue
 
-            try:
-                data = json.loads(line)
-                # Verify it is the correct envelope type
-                if isinstance(data, list) and len(data) > 0 and isinstance(data[0], list):
-                    # Check for "wrb.fr" marker which indicates the payload container
-                    if len(data[0]) > 0 and data[0][0] == "wrb.fr":
-                        return ScriptDataParser._extract_inner_data(data)
-            except json.JSONDecodeError:
-                continue
+def _rpc_rows(body: str) -> Iterator[list]:
+    """Finds the `["wrb.fr", RPC_ID, INNER_JSON, ...]` rows of a response.
 
-        return []
+    A response is one JSON document, or chunks of it with their lengths in between.
+    """
+    body = body.removeprefix(")]}'").strip()
+    try:
+        envelopes = [json.loads(body)]
+    except json.JSONDecodeError:
+        envelopes = []
+        for line in body.splitlines():
+            if line.strip().startswith("[["):
+                try:
+                    envelopes.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+    for envelope in envelopes:
+        yield from _find_rows(envelope)
 
-    @staticmethod
-    def _extract_inner_data(outer_json: list) -> list[Any]:
-        """Helper to extract the stringified JSON inside the RPC envelope."""
-        try:
-            # Standard format: [["wrb.fr", "RPC_ID", "INNER_JSON_STRING", ...]]
-            inner_data_str = outer_json[0][2]
-            if inner_data_str:
-                return json.loads(inner_data_str)
-        except (IndexError, TypeError, json.JSONDecodeError):
-            pass
-        return []
+
+def _find_rows(value: Any) -> Iterator[list]:
+    for row in value if isinstance(value, list) else []:
+        if isinstance(row, list) and row[:1] == ["wrb.fr"]:
+            yield row
+        else:
+            yield from _find_rows(row)
+
+
+def _rpc_payload(row: list, operation: str) -> Any:
+    inner = at(row, 2)
+    if inner is None and isinstance(code := at(row, 5, 0), int):
+        # A failed call has no body and carries `[code, ...]` instead.
+        raise RpcError(operation, code)
+    try:
+        return json.loads(inner)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ParsingError(f"Unexpected {operation} response: no readable body") from error

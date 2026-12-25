@@ -1,8 +1,9 @@
 import json
+import pickle
 
 import pytest
 
-from google_play_scraper import ParsingError
+from google_play_scraper import ParsingError, RpcError
 from google_play_scraper.internal.parser import parse_rpc_response
 
 ROW = ["wrb.fr", "RPC", "[1, 2]", None]
@@ -37,6 +38,7 @@ def test_finds_the_answer_to_a_call(body):
         json.dumps([["wrb.fr"]]),
         json.dumps([["wrb.fr", "RPC"]]),
         json.dumps([["wrb.fr", "RPC", None]]),
+        json.dumps([["wrb.fr", "RPC", None, None, None, ["?"]]]),
         json.dumps([["wrb.fr", "RPC", ""]]),
         json.dumps([["wrb.fr", "RPC", "[1,"]]),
         json.dumps([["wrb.fr", "RPC", [1]]]),
@@ -45,3 +47,17 @@ def test_finds_the_answer_to_a_call(body):
 def test_an_answer_that_cannot_be_read_is_an_error(body):
     with pytest.raises(ParsingError, match="Unexpected test response"):
         parse_rpc_response(body, "RPC", "test")
+
+
+@pytest.mark.parametrize(
+    "code, text",
+    [(5, "test request rejected with RPC status 5 (not found)"),
+     (99, "test request rejected with RPC status 99")],
+)
+def test_a_rejected_call_reports_its_status(code, text):
+    body = json.dumps([["wrb.fr", "RPC", None, None, None, [code], "generic"]])
+    with pytest.raises(RpcError) as caught:
+        parse_rpc_response(body, "RPC", "test")
+    assert (caught.value.code, str(caught.value)) == (code, text)
+    copy = pickle.loads(pickle.dumps(caught.value))
+    assert (copy.code, str(copy)) == (code, text)

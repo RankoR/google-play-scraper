@@ -60,3 +60,20 @@ def test_an_application_without_reviews(play, answer):
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
         play.answer(rpc("UsvDTd", answer)).reviews("com.example.app")
+
+
+@pytest.mark.parametrize("num", [1, 4500])
+def test_accepts_the_page_sizes_of_google(play, num):
+    play.answer(reviews_rpc()).reviews("com.example.app", num=num)
+    assert play.requests[0].calls[0].arguments[2][2][0] == num
+
+
+@pytest.mark.parametrize("num", [-1, 0, 4501])
+def test_rejects_other_page_sizes_without_a_request(play, num):
+    with pytest.raises(ValueError, match="4500"):
+        play.reviews("com.example.app", num=num)
+
+
+def test_an_empty_id_is_rejected_without_a_request(play):
+    with pytest.raises(ValueError, match="app_id"):
+        play.reviews("")

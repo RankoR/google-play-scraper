@@ -126,6 +126,11 @@ def rpc(rpc_id, answer):
     return json.dumps([["wrb.fr", rpc_id, json.dumps(answer), None, None, None, "generic"]])
 
 
+def rejected_rpc(rpc_id, code):
+    """A call that Google Play rejects, although the HTTP status is 200."""
+    return json.dumps([["wrb.fr", rpc_id, None, None, None, [code], "generic"]])
+
+
 # An answer without any entries has this form in place of its sections.
 EMPTY_PAGE = [None, None, None, [], False, ["TRACKING"]]
 

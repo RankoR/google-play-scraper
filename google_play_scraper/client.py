@@ -180,6 +180,11 @@ class GooglePlayClient:
         num: int = 100,
         pagination_token: str = None,
     ) -> tuple[List[Review], Optional[str]]:
+        """Fetches a page of 1 to 4500 reviews and the token of the next page.
+
+        The page is empty when the application has no reviews in this language and
+        country, and also when there is no such application.
+        """
         return self._run(
             fetch_reviews(app_id, sort, num, pagination_token, self._locale(lang, country))
         )

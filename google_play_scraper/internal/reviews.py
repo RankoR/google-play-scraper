@@ -12,6 +12,9 @@ from ..models import Review
 
 logger = logging.getLogger(__name__)
 
+# Google rejects one more.
+MAX_PAGE_SIZE = 4500
+
 REVIEW_SPECS = {
     "id": ElementSpec([0], text),
     "user_name": ElementSpec([1, 0], text),
@@ -28,6 +31,10 @@ REVIEW_SPECS = {
 def fetch_reviews(
     app_id: str, sort: Sort, num: int, pagination_token: Optional[str], locale: Locale
 ) -> Operation[tuple[List[Review], Optional[str]]]:
+    if not app_id:
+        raise ValueError("app_id cannot be empty")
+    if not 1 <= num <= MAX_PAGE_SIZE:
+        raise ValueError(f"num must be between 1 and {MAX_PAGE_SIZE}")
     arguments = [
         None, None, [2, int(sort), [num, None, pagination_token], None, []], [app_id, 7]
     ]

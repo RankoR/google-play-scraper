@@ -2,7 +2,8 @@ import json
 import re
 from typing import Any, Iterator
 
-from ..exceptions import ParsingError
+from .extractor import at
+from ..exceptions import ParsingError, RpcError
 
 
 class ScriptDataParser:
@@ -91,7 +92,10 @@ def _find_rows(value: Any) -> Iterator[list]:
 
 
 def _rpc_payload(row: list, operation: str) -> Any:
-    inner = row[2] if len(row) > 2 else None
+    inner = at(row, 2)
+    if inner is None and isinstance(code := at(row, 5, 0), int):
+        # A failed call has no body and carries `[code, ...]` instead.
+        raise RpcError(operation, code)
     try:
         return json.loads(inner)
     except (TypeError, json.JSONDecodeError) as error:

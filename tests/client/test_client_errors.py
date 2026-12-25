@@ -177,20 +177,21 @@ def test_cancelled_calls_do_not_delay_the_next_one():
 
 
 def test_calls_cancelled_one_after_the_other_do_not_add_up():
-    play = FakePlay(True, throttle_requests_per_second=5)
+    # The next turn is 100 s away, so that no call gets it before it is cancelled.
+    play = FakePlay(True, throttle_requests_per_second=0.01)
     play.respond_with(lambda _: suggestions_rpc("term"))
+    requester = play.client._requester
 
     async def ask():
         await play.client.asuggest("term")
+        next_turn = requester._next_async_request_time
         for _ in range(10):
             with pytest.raises(TimeoutError):
-                await asyncio.wait_for(play.client.asuggest("term"), 0.001)
-        start = time.monotonic()
-        await play.client.asuggest("term")
-        return time.monotonic() - start
+                await asyncio.wait_for(play.client.asuggest("term"), 0.01)
+        assert requester._next_async_request_time == next_turn
 
-    # The 10 cancelled calls would take 2 s.
-    assert asyncio.run(ask()) < 1
+    asyncio.run(ask())
+    assert len(play.requests) == 1
 
 
 def test_threads_do_not_take_the_same_turn(monkeypatch):

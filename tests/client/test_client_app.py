@@ -37,7 +37,8 @@ def test_reads_every_field(play):
     assert (app.available, app.availability) == (True, Availability.AVAILABLE)
     assert (app.offers_iap, app.in_app_price_range) == (True, "$0.99 - $9.99 per item")
     assert (app.contains_ads, app.in_play_pass, app.sale) == (True, True, None)
-    assert app.android_version == "7.0"
+    assert (app.android_version, app.min_sdk, app.target_sdk) == ("7.0", 24, 36)
+    assert (app.countries, app.wear_os) == (["de", "us"], "app")
     assert app.developer == "Example Developer"
     assert app.developer_id == "1000000000000000001"
     assert str(app.developer_url) == (
@@ -226,6 +227,15 @@ def test_availability(play, status, available, availability):
 )
 def test_android_version(play, slot, expected):
     assert app_with(play, ([140], slot)).android_version == expected
+
+
+@pytest.mark.parametrize(
+    "slot, target, minimum",
+    [([[None, []], [[[33]], [None, []]]], 33, None), ([], None, None), (None, None, None)],
+)
+def test_api_levels_can_be_missing(play, slot, target, minimum):
+    app = app_with(play, ([140], slot))
+    assert (app.target_sdk, app.min_sdk) == (target, minimum)
 
 
 def test_the_legal_address_stands_in_for_a_missing_contact_address(play):

@@ -94,6 +94,10 @@ def app_record():
         ([145, 0, 1, 0], 1_600_000_000),
         ([144, 1, 1], "Example changes"),
         ([160, 0], data_safety_declaration()),
+        ([84, 4], [["DE", "Germany"], ["US", "United States"]]),
+        ([93], [None, False]),
+        ([154, 0], [None, None, [1, True]]),
+        ([186, 0], [["Memory:", "8 GB"], [None, "Example processor "]]),
     ]:
         put(root, path, value)
     return root

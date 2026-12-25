@@ -3,14 +3,15 @@ import logging
 from .client import GooglePlayClient
 from .constants import (
     Age, Availability, Category, Collection, DataCategory, DataPurpose, DataType, Sort,
+    WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
     RpcError,
 )
 from .models import (
-    AppDetails, AppOverview, DataSafety, DeclaredData, DescriptionTranslation, PermissionGroup,
-    Review, Sale, SigningCertificate,
+    AppDetails, AppOverview, DataSafety, DeclaredData, DescriptionTranslation, PcVersion,
+    PermissionGroup, Review, Sale, SigningCertificate, SystemRequirement,
 )
 
 # Library version (single-source versioning for packaging)
@@ -27,6 +28,7 @@ __all__ = [
     "DataPurpose",
     "DataType",
     "Sort",
+    "WearOsSupport",
     "Age",
     "Availability",
     "GooglePlayError",
@@ -41,9 +43,11 @@ __all__ = [
     "DataSafety",
     "DeclaredData",
     "DescriptionTranslation",
+    "PcVersion",
     "PermissionGroup",
     "Review",
     "Sale",
     "SigningCertificate",
+    "SystemRequirement",
     "__version__",
 ]

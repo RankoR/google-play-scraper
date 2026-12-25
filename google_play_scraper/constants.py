@@ -170,3 +170,10 @@ class DataPurpose(StrEnum):
     ACCOUNT_MANAGEMENT = "account_management"
     # A value that this version does not know.
     UNKNOWN = "unknown"
+
+
+class WearOsSupport(StrEnum):
+    """Kind of support for watches with Wear OS."""
+    # The application has a version for watches.
+    APP = "app"
+    WATCH_FACE = "watch_face"

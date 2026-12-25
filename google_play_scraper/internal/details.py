@@ -2,6 +2,7 @@
 
 from typing import Any, List, Optional, Union
 
+from .compatibility import read_countries, read_pc_version, read_wear_os
 from .data_safety import read_data_safety
 from .extractor import (
     ElementSpec, at, integer, nonempty, plain_text, text, timestamp, url,
@@ -34,6 +35,10 @@ DETAIL_SPECS = {
     "reviews": ElementSpec([51, 3, 1]),
     "histogram": ElementSpec([51, 1], read_histogram),
     "availability": ElementSpec([18], read_availability),
+    "target_sdk": ElementSpec([140, 1, 0, 0, 0], integer),
+    "min_sdk": ElementSpec([140, 1, 1, 0, 0, 0], integer),
+    "countries": ElementSpec([84, 4], read_countries),
+    "wear_os": ElementSpec([93], read_wear_os),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
     "developer_url": ElementSpec([68, 1, 4, 2], store_link),
     "developer_email": ElementSpec([69, 1, 0], text),
@@ -52,8 +57,8 @@ DETAIL_SPECS = {
 # Numbers of the record fields that are read here. A number is one higher than the
 # index of the field. An unknown number makes Google refuse the whole call.
 RECORD_FIELDS = [
-    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 72, 73, 74, 75, 79, 80, 95, 96, 97, 100,
-    101, 141, 145, 146, 161,
+    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 72, 73, 74, 75, 79, 80, 85, 94, 95, 96, 97,
+    100, 101, 141, 145, 146, 155, 161, 187,
 ]
 
 # Without the option at index 22, Google rejects the whole call for field 145, the
@@ -109,6 +114,7 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
     fields = read_fields(record, {**RECORD_SPECS, **DETAIL_SPECS})
     if fields["title"] is None:
         raise ParsingError(f"Unexpected app response: no title for {app_id}")
+    fields["countries"] = fields["countries"] or []
     availability = fields["availability"]
     return AppDetails(
         app_id=app_id,
@@ -120,6 +126,7 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
         data_safety=read_data_safety(record),
         permissions=read_permissions(record),
         signing_certificates=read_signing_certificates(record),
+        pc_version=read_pc_version(record),
         **fields,
     )
 

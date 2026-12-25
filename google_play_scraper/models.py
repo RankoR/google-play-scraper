@@ -4,7 +4,7 @@ from typing import Optional, Dict, List, Any
 from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
-from .constants import Availability, DataCategory, DataPurpose, DataType
+from .constants import Availability, DataCategory, DataPurpose, DataType, WearOsSupport
 
 
 # -- Helpers for Validators --
@@ -151,6 +151,21 @@ class SigningCertificate(BaseModel):
     sha256: str
 
 
+class SystemRequirement(BaseModel):
+    # Localized component, for example `Graphics card`. Some games list only values.
+    name: Optional[str] = None
+    # In the words of the developer.
+    value: str
+
+
+class PcVersion(BaseModel):
+    """Version of a game for computers."""
+    # Whether the developer offers a build for Windows. Without one, the Android version
+    # runs in Google Play Games on PC, and there are no requirements.
+    native: bool = False
+    requirements: List[SystemRequirement] = Field(default_factory=list)
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -184,9 +199,17 @@ class AppDetails(AppOverview):
     # Empty when the app needs none, and for the few that Google sends no list for.
     permissions: List[PermissionGroup] = Field(default_factory=list)
     signing_certificates: List[SigningCertificate] = Field(default_factory=list)
+    # API levels, for example 36. `min_sdk` is `None` when it varies with the device.
+    target_sdk: Optional[int] = None
+    min_sdk: Optional[int] = None
+    # All countries where the app is offered, as codes such as `us`.
+    countries: List[str] = Field(default_factory=list)
+    wear_os: Optional[WearOsSupport] = None
+    # The version that Google Play offers in the requested country.
+    pc_version: Optional[PcVersion] = None
     # Whether the details come from the page of the website, which is read when Google
-    # refuses the details call. The page has no `data_safety` and no
-    # `signing_certificates`.
+    # refuses the details call. The page has no `data_safety`, `signing_certificates`,
+    # `countries` and `wear_os`.
     from_web_page: bool = False
 
 

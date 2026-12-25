@@ -1,6 +1,6 @@
 """Reads values out of the nested arrays that Google Play sends."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Any, Callable, Iterator, Optional, Tuple
 
@@ -99,7 +99,7 @@ def timestamp(value: Any) -> Optional[datetime]:
     if not isinstance(value, int) or not value:
         return None
     try:
-        return datetime.fromtimestamp(value)
+        return datetime.fromtimestamp(value, timezone.utc)
     except (OverflowError, OSError, ValueError):
         return None
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -21,7 +21,7 @@ def app_with(play, *changes):
 
 
 def test_reads_every_field(play):
-    app = app_with(play)
+    app = app_with(play, ([10, 1], [1_577_910_896, 980_000_000]))
     assert app.app_id == "com.example.app"
     assert app.title == "Example App"
     assert app.summary == "Example summary"
@@ -57,7 +57,8 @@ def test_reads_every_field(play):
     assert (app.chart_rank.rank, app.chart_rank.chart) == (12, "top free tools")
     assert app.is_government is True
     assert app.released == "January 1, 2020"
-    assert app.updated == datetime.fromtimestamp(1_600_000_000)
+    assert app.released_at == datetime(2020, 1, 1, 20, 34, 56, tzinfo=timezone.utc)
+    assert app.updated == datetime(2020, 9, 13, 12, 26, 40, tzinfo=timezone.utc)
     assert app.version == "1.0.0"
     assert app.recent_changes == "Example changes"
     assert app.from_web_page is False
@@ -188,7 +189,7 @@ def test_a_sale(play):
     assert (app.price, app.currency, app.price_text, app.free) == (0.5, "USD", "$0.50", False)
     assert (app.sale.original_price, app.sale.original_price_text) == (1.99, "$1.99")
     assert app.sale.discount_percent == 75
-    assert app.sale.ends == datetime.fromtimestamp(1_800_000_000)
+    assert app.sale.ends == datetime(2027, 1, 15, 8, tzinfo=timezone.utc)
 
 
 def test_a_sale_without_a_discount_and_an_end(play):

@@ -1,4 +1,5 @@
-from datetime import datetime
+import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -78,7 +79,7 @@ def test_fields_yields_the_numbers_of_all_set_fields():
         (url, "not a link", None),
         (url, "ftp://example.test", None),
         (url, 1, None),
-        (timestamp, 1_600_000_000, datetime.fromtimestamp(1_600_000_000)),
+        (timestamp, 1_600_000_000, datetime(2020, 9, 13, 12, 26, 40, tzinfo=timezone.utc)),
         (timestamp, 0, None),
         (timestamp, None, None),
         (timestamp, "1600000000", None),
@@ -89,6 +90,18 @@ def test_fields_yields_the_numbers_of_all_set_fields():
 )
 def test_converters_return_none_for_unusable_values(convert, value, expected):
     assert convert(value) == expected
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Berlin", "America/New_York"])
+def test_dates_do_not_depend_on_the_time_zone_of_the_computer(monkeypatch, zone):
+    # One o'clock comes twice in Berlin on this day.
+    before, after = 1_729_987_200, 1_729_990_800
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", zone)
+        time.tzset()
+        dates = [timestamp(before).isoformat(), timestamp(after).isoformat()]
+    time.tzset()
+    assert dates == ["2024-10-27T00:00:00+00:00", "2024-10-27T01:00:00+00:00"]
 
 
 def test_url_accepts_web_links():

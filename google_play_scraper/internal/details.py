@@ -66,6 +66,7 @@ DETAIL_SPECS = {
     "privacy_policy": ElementSpec([99, 0, 5, 2], url),
     "genre_id": ElementSpec([79, 0, 0, 2], text),
     "released": ElementSpec([10, 0], text),
+    "released_at": ElementSpec([10, 1, 0], timestamp),
     "updated": ElementSpec([145, 0, 1, 0], timestamp),
     "version": ElementSpec([140, 0, 0, 0], text),
     "recent_changes": ElementSpec([144, 1, 1], plain_text),

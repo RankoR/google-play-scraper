@@ -238,7 +238,10 @@ class AppDetails(AppOverview):
     developer_legal: Optional[DeveloperLegalInfo] = None
     privacy_policy: Optional[HttpUrl] = None
     genre_id: Optional[str] = None
+    # `None` in pre-registration, and for a few other apps. The text is the localized day
+    # in California, which can be the one before `released_at`.
     released: Optional[str] = None
+    released_at: Optional[datetime] = None
     updated: Optional[datetime] = None
     version: Optional[str] = None
     recent_changes: Optional[str] = None

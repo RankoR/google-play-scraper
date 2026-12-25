@@ -18,19 +18,18 @@ class ModelsAppDetailsTest(unittest.TestCase):
         self.assertIsNone(model.description)
         self.assertIsNone(model.description_html)
         self.assertIsNone(model.installs)
-        self.assertEqual(model.min_installs, 0)
-        self.assertEqual(model.max_installs, 0)
-        self.assertEqual(model.ratings, 0)
-        self.assertEqual(model.reviews, 0)
+        self.assertIsNone(model.min_installs)
+        self.assertIsNone(model.max_installs)
+        self.assertIsNone(model.ratings)
+        self.assertIsNone(model.reviews)
+        self.assertIsNone(model.histogram)
         self.assertIsNone(model.price)
         self.assertIsNone(model.available)
         self.assertFalse(model.offers_iap)
         self.assertIsNone(model.android_version)
 
         # Collections default factories
-        self.assertEqual(model.histogram, {})
         self.assertEqual(model.screenshots, [])
-        self.assertEqual(model.comments, [])
 
         # Optional None defaults (spot-check a few)
         self.assertIsNone(model.currency)
@@ -41,47 +40,11 @@ class ModelsAppDetailsTest(unittest.TestCase):
         self.assertIsNone(model.video)
         self.assertIsNone(model.updated)
 
-    def test_coercion_of_install_ratings_reviews_from_strings(self):
-        model = AppDetails(
-            app_id="id",
-            title="t",
-            min_installs="5,000,000+",
-            max_installs="10,000,000+",
-            ratings="1,234",
-            reviews="56,789",
-        )
-
-        self.assertEqual(model.min_installs, 5000000)
-        self.assertEqual(model.max_installs, 10000000)
-        self.assertEqual(model.ratings, 1234)
-        self.assertEqual(model.reviews, 56789)
-
-        # Invalid strings should default to 0 via coercion
-        model2 = AppDetails(
-            app_id="id2",
-            title="t2",
-            min_installs="N/A",
-            max_installs="-",
-            ratings="abc",
-            reviews="?",
-        )
-        self.assertEqual(model2.min_installs, 0)
-        self.assertEqual(model2.max_installs, 0)
-        self.assertEqual(model2.ratings, 0)
-        self.assertEqual(model2.reviews, 0)
-
-    def test_price_coercion_and_invalid_defaults(self):
-        # Comma decimal should be converted to dot
-        model = AppDetails(app_id="id", title="t", price="0,99")
-        self.assertAlmostEqual(model.price, 0.99, places=2)
-
-        # Dot decimal stays as-is, str acceptable
-        model2 = AppDetails(app_id="id2", title="t2", price="1.49")
-        self.assertAlmostEqual(model2.price, 1.49, places=2)
-
-        # Invalid string defaults to 0.0
-        model3 = AppDetails(app_id="id3", title="t3", price="free")
-        self.assertEqual(model3.price, 0.0)
+    def test_an_invalid_number_is_an_error_and_never_zero(self):
+        for field in ("min_installs", "max_installs", "ratings", "reviews", "score", "price"):
+            for value in ("N/A", "", "free", "1,234+", []):
+                with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                    AppDetails(app_id="id", title="t", **{field: value})
 
     def test_url_fields_validation_accept_valid_and_reject_invalid(self):
         # Accept valid http(s) URLs

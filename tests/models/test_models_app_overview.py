@@ -59,10 +59,6 @@ class ModelsAppOverviewTest(unittest.TestCase):
         m3 = AppOverview(app_id="id3", title="t3", score="4.5")
         self.assertEqual(m3.score, 4.5)
 
-        # string with comma -> float
-        m4 = AppOverview(app_id="id4", title="t4", score="4,5")
-        self.assertEqual(m4.score, 4.5)
-
 
 if __name__ == "__main__":
     unittest.main()

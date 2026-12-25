@@ -111,8 +111,9 @@ def test_a_record_with_only_a_title_is_readable(play):
     app = play.answer(apps_rpc([["Example App"]])).app("com.example.app")
     assert app.title == "Example App"
     assert app.installs is app.description is app.free is app.updated is None
-    assert (app.ratings, app.price, app.screenshots) == (0, None, [])
-    assert app.offers_iap is False
+    assert app.min_installs is app.max_installs is app.released is app.released_at is None
+    assert app.score is app.ratings is app.reviews is app.histogram is app.price is None
+    assert (app.screenshots, app.offers_iap) == ([], False)
 
 
 def test_unusable_values_do_not_make_the_rest_unreadable(play):
@@ -122,14 +123,38 @@ def test_unusable_values_do_not_make_the_rest_unreadable(play):
         ([95, 0, 3, 2], ""),
         ([78, 0], [[None, None, None, [None, None, "https://example.test/a.png"]], None, ["x"]]),
         ([145, 0, 1, 0], "soon"),
-        ([13, 0], 5),
-        ([51, 1], [None, ["1", 1], None, ["3"]]),
+        ([13], [5, "many", [7]]),
+        ([51], [["good", "good"], [None, ["1", 1], None, ["3"], ["4", "x"], ["5", 0]], ["", "x"]]),
         ([57, 0, 0, 0, 0, 1, 0, 0], "free"),
     )
     assert app.developer_website is app.icon is app.updated is app.installs is None
     assert [str(shot) for shot in app.screenshots] == ["https://example.test/a.png"]
-    assert app.histogram == {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0}
+    assert app.min_installs is app.max_installs is None
+    assert app.score is app.ratings is app.reviews is None
+    assert app.histogram == {"1": 1, "5": 0}
     assert (app.price, app.free, app.title) == (None, None, "Example App")
+
+
+def test_a_real_zero_stays_a_zero(play):
+    zeros = [None, *(["0", 0] for _ in range(5))]
+    changes = ([13], ["0+", 0, 0]), ([51], [["0.0", 0], zeros, ["0", 0], ["0", 0]])
+    app = app_with(play, *changes)
+    assert (app.min_installs, app.max_installs, app.score) == (0, 0, 0)
+    assert (app.ratings, app.reviews) == (0, 0)
+    assert app.histogram == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0}
+
+
+def test_an_application_in_pre_registration(play):
+    app = app_with(play, ([10], None), ([13], [None, None, 516_213]), ([18], [1]), ([51], None))
+    assert app.availability == Availability.PRE_REGISTRATION
+    assert app.released is app.released_at is app.installs is app.min_installs is None
+    assert app.max_installs == 516_213
+    assert app.ratings is app.reviews is app.histogram is None
+
+
+@pytest.mark.parametrize("counts", [[], [None, None], [None, ["1"], ["2", None]], "none"])
+def test_a_histogram_without_a_number_is_missing(play, counts):
+    assert app_with(play, ([51, 1], counts)).histogram is None
 
 
 def test_text_fields_are_plain_and_prefer_the_localized_description(play):

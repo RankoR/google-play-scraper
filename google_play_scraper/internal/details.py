@@ -1,6 +1,6 @@
 """The complete record of an application, and the requests that return it."""
 
-from typing import Any, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from .compatibility import read_countries, read_pc_version, read_wear_os
 from .data_safety import read_data_safety
@@ -18,8 +18,10 @@ from ..exceptions import AppNotFound, GooglePlayError, ParsingError, RpcError
 from ..models import AppDetails, DescriptionTranslation, DeveloperLegalInfo
 
 
-def read_histogram(data: Any) -> dict[str, int]:
-    return {str(stars): integer(at(data, stars, 1)) or 0 for stars in range(1, 6)}
+def read_histogram(data: Any) -> Optional[Dict[str, int]]:
+    # Google sends a zero for stars that nobody gave.
+    counts = {str(stars): integer(at(data, stars, 1)) for stars in range(1, 6)}
+    return {stars: count for stars, count in counts.items() if count is not None} or None
 
 
 def read_legal_info(legal: Any) -> Optional[DeveloperLegalInfo]:
@@ -38,14 +40,15 @@ def read_availability(status: Any) -> Optional[Availability]:
     if status == []:
         return Availability.UNAVAILABLE
     codes = {1: Availability.PRE_REGISTRATION, 2: Availability.AVAILABLE}
-    return codes.get(integer(at(status, 0)))
+    code = integer(at(status, 0))
+    return None if code is None else codes.get(code)
 
 
 DETAIL_SPECS = {
-    "min_installs": ElementSpec([13, 1]),
-    "max_installs": ElementSpec([13, 2]),
-    "ratings": ElementSpec([51, 2, 1]),
-    "reviews": ElementSpec([51, 3, 1]),
+    "min_installs": ElementSpec([13, 1], integer),
+    "max_installs": ElementSpec([13, 2], integer),
+    "ratings": ElementSpec([51, 2, 1], integer),
+    "reviews": ElementSpec([51, 3, 1], integer),
     "histogram": ElementSpec([51, 1], read_histogram),
     "availability": ElementSpec([18], read_availability),
     "target_sdk": ElementSpec([140, 1, 0, 0, 0], integer),
@@ -148,7 +151,7 @@ def _read_record(record: Any, app_id: str) -> AppDetails:
     availability = fields["availability"]
     return AppDetails(
         app_id=app_id,
-        available=availability and availability == Availability.AVAILABLE,
+        available=None if availability is None else availability == Availability.AVAILABLE,
         description_translation=read_translation(record),
         # Google leaves out the fields of these two when they do not apply.
         contains_ads=at(record, 48) is not None,

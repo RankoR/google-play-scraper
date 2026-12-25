@@ -24,6 +24,8 @@
 - New method `promotion()` for lists such as the games in pre-registration or in early access.
 - New method `events()` for the events, offers and major updates of an application.
 - New method `stories()` for the editorial stories that feature an application.
+- New method `device_details()` for the rating, the screenshots and the integrations of an
+  application on each type of device.
 - `app()` uses the same call as `apps()`. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
 - The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,

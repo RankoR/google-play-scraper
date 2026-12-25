@@ -260,3 +260,25 @@ class AppEventKind(StrEnum):
     OFFER = "offer"
     # New content or functions in the app.
     MAJOR_UPDATE = "major_update"
+
+
+class IntegrationKind(StrEnum):
+    """Feature that connects an app with a device or its system."""
+    # Small displays on a watch face.
+    COMPLICATIONS = "complications"
+    # Widgets on the home screen.
+    WIDGETS = "widgets"
+    # Use on the display of a car.
+    ANDROID_AUTO = "android_auto"
+    # Controllers of an XR headset, which the app can do without.
+    OPTIONAL_CONTROLLERS = "optional_controllers"
+    GAMEPAD = "gamepad"
+    # Exchange of data with Health Connect.
+    HEALTH_CONNECT = "health_connect"
+    # Use with smart glasses.
+    GLASSES = "glasses"
+    WATCH_WIDGETS = "watch_widgets"
+    # Use with a keyboard and a trackpad.
+    KEYBOARD = "keyboard"
+    # A value that this version does not know.
+    UNKNOWN = "unknown"

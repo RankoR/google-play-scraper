@@ -6,7 +6,7 @@ from typing_extensions import Annotated
 
 from .constants import (
     Age, AnswerChoice, AppEventKind, Availability, Category, DataCategory, DataPurpose, DataType,
-    DeviceType, SitemapKind, WearOsSupport,
+    DeviceType, IntegrationKind, SitemapKind, WearOsSupport,
 )
 
 
@@ -394,3 +394,28 @@ class EditorialStory(BaseModel):
     # Name of the section, for example `From the editors`.
     label: Optional[str] = None
     image: Optional[HttpUrl] = None
+
+
+class DeviceIntegration(BaseModel):
+    kind: IntegrationKind
+    # Localized, for example `Android Auto`.
+    name: str
+
+
+class DeviceDetails(BaseModel):
+    """What the page of an app shows on one type of device.
+
+    The rating is `None` when Google has none for the type. Google Play then shows the
+    rating of phones, televisions or cars, which their own entries have.
+    """
+    device: DeviceType
+    score: Optional[float] = None
+    ratings: Optional[int] = None
+    reviews: Optional[int] = None
+    histogram: Optional[Dict[str, int]] = None
+    # Without screenshots made for the type, these are those of a similar one. Google does
+    # not mark that.
+    screenshots: List[HttpUrl] = Field(default_factory=list)
+    # Google leaves some of them out of a part of its answers, so a missing one proves
+    # nothing.
+    integrations: List[DeviceIntegration] = Field(default_factory=list)

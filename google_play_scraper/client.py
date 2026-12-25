@@ -11,6 +11,7 @@ from .internal.categories import fetch_categories
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
+from .internal.devices import fetch_device_details
 from .internal.events import fetch_events
 from .internal.home import fetch_home
 from .internal.operation import HttpRequest, Locale, Operation
@@ -23,8 +24,8 @@ from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
 from .internal.stories import fetch_stories
 from .internal.suggestions import suggest_terms
 from .models import (
-    AppDetails, AppEvent, AppOverview, CategoryInfo, Developer, EditorialStory, HomeRow,
-    Review, ReviewVersion, SitemapEntry,
+    AppDetails, AppEvent, AppOverview, CategoryInfo, Developer, DeviceDetails, EditorialStory,
+    HomeRow, Review, ReviewVersion, SitemapEntry,
 )
 
 T = TypeVar("T")
@@ -540,3 +541,19 @@ class GooglePlayClient:
         self, app_id: str, lang: str = None, country: str = None
     ) -> List[EditorialStory]:
         return await self._arun(fetch_stories(app_id, self._locale(lang, country)))
+
+    def device_details(
+        self, app_id: str, lang: str = None, country: str = None
+    ) -> List[DeviceDetails]:
+        """Fetches the rating, the screenshots and the integrations for each type of device.
+
+        The result has one entry for every `DeviceType`, also for those that the app does
+        not run on. All of them take one request, and fail together. A missing app raises
+        `AppNotFound`.
+        """
+        return self._run(fetch_device_details(app_id, self._locale(lang, country)))
+
+    async def adevice_details(
+        self, app_id: str, lang: str = None, country: str = None
+    ) -> List[DeviceDetails]:
+        return await self._arun(fetch_device_details(app_id, self._locale(lang, country)))

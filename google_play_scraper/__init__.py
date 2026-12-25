@@ -3,7 +3,8 @@ import logging
 from .client import GooglePlayClient
 from .constants import (
     Age, AnswerChoice, AppCluster, AppEventKind, Availability, Category, Collection,
-    DataCategory, DataPurpose, DataType, DeviceType, Promotion, ReviewSentiment, SitemapKind, Sort, WearOsSupport,
+    DataCategory, DataPurpose, DataType, DeviceType, IntegrationKind, Promotion,
+    ReviewSentiment, SitemapKind, Sort, WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
@@ -11,8 +12,10 @@ from .exceptions import (
 )
 from .models import (
     AppDetails, AppEvent, AppOverview, CategoryInfo, ChartRank, ChildrenAudience, DataSafety,
-    DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, EditorialStory, HomeRow, PcVersion, PermissionGroup, Review,
-    ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SitemapEntry, SystemRequirement, Tag, TeacherNote,
+    DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, DeviceDetails,
+    DeviceIntegration, EditorialStory, HomeRow, PcVersion, PermissionGroup, Review,
+    ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SitemapEntry, SystemRequirement, Tag,
+    TeacherNote,
 )
 
 # Library version (single-source versioning for packaging)
@@ -32,6 +35,7 @@ __all__ = [
     "DataPurpose",
     "DataType",
     "DeviceType",
+    "IntegrationKind",
     "Promotion",
     "ReviewSentiment",
     "SitemapKind",
@@ -58,6 +62,8 @@ __all__ = [
     "DescriptionTranslation",
     "Developer",
     "DeveloperLegalInfo",
+    "DeviceDetails",
+    "DeviceIntegration",
     "EditorialStory",
     "HomeRow",
     "PcVersion",

@@ -6,6 +6,7 @@ import pytest
 
 from google_play_scraper import GooglePlayClient, GooglePlayError, HttpStatusError, ParsingError
 from google_play_scraper.internal.operation import HttpRequest
+from google_play_scraper.internal.request import Requester
 
 
 def run(play, operation):
@@ -118,3 +119,15 @@ def test_the_network_is_blocked_in_tests():
         client.suggest("term")
     with pytest.raises(AssertionError, match="forbidden in tests"):
         asyncio.run(client.asuggest("term"))
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["https://example.test", "http://play.google.com", "https://play.google.com:8443"],
+)
+def test_requests_to_another_address_fail_in_tests(play, monkeypatch, address):
+    monkeypatch.setattr(Requester, "BASE_URL", address)
+    play.respond_with(lambda _: "an answer")
+    with pytest.raises(AssertionError):
+        play.suggest("term")
+    assert play.requests == []

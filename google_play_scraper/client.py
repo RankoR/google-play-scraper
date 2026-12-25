@@ -1,12 +1,11 @@
-from typing import Iterable, List, Optional, Self, TypeVar, Union
-
-import httpx
+from typing import Iterable, List, Mapping, Optional, Self, TypeVar, Union
 
 from .constants import (
     Age, AppCluster, Category, Collection, DeviceType, Promotion, ReviewSentiment, Sort,
 )
 from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
+from .internal.arguments import check_text
 from .internal.categories import fetch_categories
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
@@ -14,7 +13,7 @@ from .internal.developers import fetch_developer, fetch_developer_apps
 from .internal.devices import fetch_device_details
 from .internal.events import fetch_events
 from .internal.home import fetch_home
-from .internal.operation import HttpRequest, Locale, Operation, resume
+from .internal.operation import Locale, Operation, resume
 from .internal.promotions import fetch_promotion
 from .internal.request import Requester
 from .internal.review_history import fetch_review, fetch_review_history
@@ -31,64 +30,44 @@ from .models import (
 T = TypeVar("T")
 
 
-def _build_proxy_mounts(
-    proxies: Optional[dict], *, async_client: bool = False
-) -> Optional[dict]:
-    """Build `httpx` `mounts` from a requests-style proxies dict.
-
-    `httpx>=0.28` removed the `proxies=` kwarg for `Client`/`AsyncClient`.
-    Instead, proxies are configured via transports mounted per scheme.
-
-    Expected input examples:
-      - {"http": "http://localhost:8030", "https": "http://localhost:8031"}
-      - {"http://": "http://localhost:8030", "https://": "http://localhost:8031"}
-    """
-
-    if not proxies:
-        return None
-
-    def _get_proxy_url(*keys: str) -> Optional[str]:
-        for key in keys:
-            if key in proxies:
-                return proxies[key]
-        return None
-
-    http_proxy = _get_proxy_url("http://", "http")
-    https_proxy = _get_proxy_url("https://", "https")
-
-    transport_cls = httpx.AsyncHTTPTransport if async_client else httpx.HTTPTransport
-    mounts: dict[str, httpx.BaseTransport | httpx.AsyncBaseTransport] = {}
-    if http_proxy:
-        mounts["http://"] = transport_cls(proxy=http_proxy)
-    if https_proxy:
-        mounts["https://"] = transport_cls(proxy=https_proxy)
-
-    # If user passed only one of them, still return what we have.
-    return mounts or None
-
-
 class GooglePlayClient:
     def __init__(
         self,
         *,
         country: str = "us",
         lang: str = "en",
-        proxies: Optional[dict] = None,
+        proxies: Optional[Mapping[str, str]] = None,
         throttle_requests_per_second: Optional[float] = None,
         verify_ssl: bool = True,
+        timeout: float = 30.0,
+        retries: int = 0,
     ):
-        sync_mounts = _build_proxy_mounts(proxies)
-        async_mounts = _build_proxy_mounts(proxies, async_client=True)
+        """Creates a client, which any number of threads and event loops can share.
 
-        self._session = httpx.Client(mounts=sync_mounts, verify=verify_ssl)
-        self._async_session = httpx.AsyncClient(mounts=async_mounts, verify=verify_ssl)
-
+        - `country` and `lang` are the defaults of all methods.
+        - `proxies` has the address of a proxy under `https` or `all`, for example
+          `{"https": "http://user:password@host:port"}`. An entry for `http` alone is an
+          error, because Google Play uses only https. Without `proxies`, the environment
+          variables `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` count; with it, they do not.
+        - `throttle_requests_per_second` limits all requests of the client together. `None`
+          and 0 set no limit.
+        - `verify_ssl=False` accepts any certificate, also behind a proxy.
+        - `timeout` is the longest time in seconds to connect, and to wait for the next part
+          of an answer. Of more than 100 parallel requests some wait for a free connection
+          first, which does not count.
+        - `retries` is how often a request is repeated after a timeout, a lost connection or
+          the HTTP status 500, 502 or 504. The pause before it is random and grows from at
+          most one second to 30. A request that Google blocks is never repeated.
+        """
+        self._lang = check_text("lang", lang)
+        self._country = check_text("country", country)
         self._requester = Requester(
-            self._session,
-            throttle_requests_per_second,
-            default_lang=lang,
-            default_country=country,
-            async_session=self._async_session,
+            self._locale(None, None),
+            proxies=proxies,
+            throttle=throttle_requests_per_second,
+            verify_ssl=verify_ssl,
+            timeout=timeout,
+            retries=retries,
         )
 
     def close(self) -> None:
@@ -99,15 +78,19 @@ class GooglePlayClient:
         those, call `aclose()` or use `async with`, which close everything.
 
         Closing twice does nothing. A synchronous request after it raises `RuntimeError`.
-        A client that is never closed keeps its connections until it is garbage collected.
+        A client that is never closed keeps these connections until it is garbage collected.
         """
         self._requester.close()
 
     async def aclose(self) -> None:
         """Closes all connections, also those of the synchronous methods.
 
-        Call it in the event loop that ran the requests. Closing twice, or after
-        `close()`, does no harm. Any request after it raises `RuntimeError`.
+        Each event loop has its own connections, and `asyncio.run()` closes them at its end
+        in any case. When loops still run in other threads, they are told to close theirs,
+        but this does not wait for them. A request that is still running fails.
+
+        Closing twice, or after `close()`, does no harm. Any request after it raises
+        `RuntimeError`, in every event loop.
         """
         await self._requester.aclose()
 
@@ -128,7 +111,7 @@ class GooglePlayClient:
             request = next(operation)
             while True:
                 try:
-                    body = self._send(request)
+                    body = self._requester.send(request)
                 except GooglePlayError as error:
                     request = resume(operation.throw, error)
                 else:
@@ -141,7 +124,7 @@ class GooglePlayClient:
             request = next(operation)
             while True:
                 try:
-                    body = await self._asend(request)
+                    body = await self._requester.asend(request)
                 except GooglePlayError as error:
                     request = resume(operation.throw, error)
                 else:
@@ -149,22 +132,11 @@ class GooglePlayClient:
         except StopIteration as stop:
             return stop.value
 
-    def _send(self, request: HttpRequest) -> str:
-        if request.method == "GET":
-            return self._requester.get(
-                request.path, params=request.params, localized=request.localized
-            )
-        return self._requester.post(request.path, params=request.params, data=request.data)
-
-    async def _asend(self, request: HttpRequest) -> str:
-        if request.method == "GET":
-            return await self._requester.aget(
-                request.path, params=request.params, localized=request.localized
-            )
-        return await self._requester.apost(request.path, params=request.params, data=request.data)
-
     def _locale(self, lang: Optional[str], country: Optional[str]) -> Locale:
-        return self._requester.merge_locale_params({"hl": lang, "gl": country})
+        return {
+            "hl": self._lang if lang is None else check_text("lang", lang),
+            "gl": self._country if country is None else check_text("country", country),
+        }
 
     def app(
         self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None

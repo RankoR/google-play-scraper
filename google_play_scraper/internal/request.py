@@ -1,22 +1,38 @@
 import asyncio
 import gzip
 import io
+import random
 import threading
 import time
 import zlib
-from typing import Optional, Any, Dict
+from collections.abc import AsyncGenerator, Mapping
+from typing import Any, Dict, Optional, Tuple
 
 import httpx
 
-from google_play_scraper.exceptions import (
-    GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
-)
+from .operation import HttpRequest, Locale
+from .proxies import read_proxies
+from .throttle import Throttle
+from ..exceptions import HttpStatusError, NetworkError, ParsingError, QuotaExceeded
 
 # No text starts with these bytes.
 GZIP_MAGIC = b"\x1f\x8b"
 
 # A sitemap file unpacks to about 8 MB. The limit keeps a small file from filling the memory.
 MAX_UNPACKED_SIZE = 64 * 1024 * 1024
+
+# Failures that often pass by themselves. After a rate limit or a captcha, more requests
+# only make it worse.
+PASSING_ERRORS = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
+PASSING_STATUS = {500, 502, 504}
+
+# The longest pause before the first repetition, in seconds. Each further one is twice as
+# long, up to the limit.
+RETRY_PAUSE = 1.0
+MAX_RETRY_PAUSE = 30.0
+
+# In seconds. Python cannot wait on a connection for longer than about 24 days.
+MAX_TIMEOUT = 24 * 60 * 60
 
 
 def _leads_to_captcha(response: httpx.Response) -> bool:
@@ -42,25 +58,69 @@ def _unpack(content: bytes) -> str:
     return unpacked.decode("utf-8", "replace")
 
 
+def is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+async def _close_with_loop(session: httpx.AsyncClient) -> AsyncGenerator[None, None]:
+    """Closes a session at the end of its event loop.
+
+    A connection can only be closed in its own loop. `asyncio.run()` ends all generators
+    that were started in the loop before it closes the loop, and a running loop does the
+    same with a generator that nothing refers to anymore.
+    """
+    try:
+        yield
+    finally:
+        await session.aclose()
+
+
 class Requester:
     BASE_URL = "https://play.google.com"
 
     def __init__(
-            self,
-            session: httpx.Client,
-            throttle: Optional[float],
-            default_lang: str,
-            default_country: str,
-            async_session: Optional[httpx.AsyncClient] = None,
+        self,
+        locale: Locale,
+        *,
+        proxies: Optional[Mapping[str, str]],
+        throttle: Optional[float],
+        verify_ssl: bool,
+        timeout: float,
+        retries: int,
     ):
-        self._session = session
-        self._async_session = async_session
-        self._throttle_delay = 1.0 / throttle if throttle else 0
-        self._throttle_lock = threading.Lock()
-        self._next_request_time = 0.0
-        self._next_async_request_time = 0.0
-        self._lang = default_lang
-        self._country = default_country
+        if not isinstance(verify_ssl, bool):
+            raise ValueError("verify_ssl must be True or False")
+        if throttle is not None and not (is_number(throttle) and throttle >= 0):
+            raise ValueError(
+                "throttle_requests_per_second must be a positive number, or 0 or None for no limit"
+            )
+        if not (is_number(timeout) and 0 < timeout <= MAX_TIMEOUT):
+            raise ValueError("timeout must be a positive number of seconds, at most a day")
+        if not (is_number(retries) and isinstance(retries, int) and retries >= 0):
+            raise ValueError("retries must be 0 or a positive whole number")
+        self._locale = locale
+        self._retries = retries
+        self._throttle = Throttle(throttle)
+        proxy = read_proxies(proxies)
+        # One context for all sessions, because loading the certificates takes most of the
+        # time of a new client. It also follows `SSL_CERT_FILE` and `SSL_CERT_DIR`.
+        context = httpx.create_ssl_context(verify=verify_ssl)
+        if proxy is not None and proxy.url.scheme == "https":
+            proxy.ssl_context = context
+        self._session_options: Dict[str, Any] = {
+            "verify": context,
+            "proxy": proxy,
+            # A given proxy replaces those of the environment, and `NO_PROXY` too.
+            "trust_env": proxy is None,
+            # To wait for a free connection is no failure of the network.
+            "timeout": httpx.Timeout(timeout, pool=None),
+        }
+        self._session = httpx.Client(**self._session_options)
+        self._async_sessions: Dict[
+            asyncio.AbstractEventLoop, Tuple[httpx.AsyncClient, AsyncGenerator[None, None]]
+        ] = {}
+        self._async_closed = False
+        self._lock = threading.Lock()
         self._headers = {
             "Origin": self.BASE_URL,
             "User-Agent": (
@@ -71,100 +131,93 @@ class Requester:
             "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         }
 
-    def merge_locale_params(self, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-        merged = {} if params is None else params.copy()
+    async def _async_session(self) -> httpx.AsyncClient:
+        """Returns the session of the running event loop.
 
-        # Client methods pass `hl`/`gl` through even when the caller does not override
-        # them, so treat explicit None the same as an omitted value.
-        if merged.get("hl") is None:
-            merged["hl"] = self._lang
-        if merged.get("gl") is None:
-            merged["gl"] = self._country
-
-        return merged
-
-    def _wait_for_throttle(self):
-        if self._throttle_delay <= 0:
-            return
-        # Only the reservation is locked, so that waiting threads do not hold up others.
-        with self._throttle_lock:
-            now = time.monotonic()
-            start = max(now, self._next_request_time)
-            self._next_request_time = start + self._throttle_delay
-        if start > now:
-            time.sleep(start - now)
-
-    async def _await_for_throttle(self):
-        if self._throttle_delay <= 0:
-            return
-        # No await until the time is reserved, or parallel calls would get the same one.
-        now = time.monotonic()
-        start = max(now, self._next_async_request_time)
-        self._next_async_request_time = start + self._throttle_delay
-        if start > now:
-            await asyncio.sleep(start - now)
+        A connection works only in the loop that opened it, and `asyncio.run()` makes a new
+        loop for each call.
+        """
+        loop = asyncio.get_running_loop()
+        with self._lock:
+            if self._async_closed:
+                raise RuntimeError("Cannot send a request, as the client has been closed.")
+            if loop in self._async_sessions:
+                session, _ = self._async_sessions[loop]
+                if not session.is_closed:
+                    return session
+            for other in [other for other in self._async_sessions if other.is_closed()]:
+                del self._async_sessions[other]
+            session = httpx.AsyncClient(**self._session_options)
+            closing = _close_with_loop(session)
+            self._async_sessions[loop] = session, closing
+        # Starts the generator, which waits for nothing here.
+        await anext(closing)
+        return session
 
     def close(self) -> None:
         self._session.close()
 
     async def aclose(self) -> None:
-        # First the part that cannot be cancelled or fail on another event loop.
+        # First the part that cannot be cancelled.
         self._session.close()
-        if self._async_session is not None:
-            await self._async_session.aclose()
+        with self._lock:
+            self._async_closed = True
+            sessions, self._async_sessions = self._async_sessions, {}
+        _, closing = sessions.pop(asyncio.get_running_loop(), (None, None))
+        # Without a reference to them, the other loops close their own sessions.
+        sessions.clear()
+        if closing is not None:
+            await closing.aclose()
 
-    def request(
-            self,
-            method: str,
-            path: str,
-            params: Dict[str, Any] = None,
-            data: Any = None,
-            headers: Optional[Dict[str, str]] = None,
-            localized: bool = True,
-    ) -> str:
-        self._wait_for_throttle()
-        arguments = self._arguments(method, path, params, data, headers, localized)
-        try:
-            response = self._session.request(**arguments)
-        except httpx.RequestError as error:
-            raise NetworkError(f"Network error: {error}") from error
-        return self._body(response)
+    def send(self, request: HttpRequest) -> str:
+        """Returns the body of the answer."""
+        attempt = 0
+        while True:
+            self._throttle.wait()
+            try:
+                return self._body(self._session.request(**self._arguments(request)))
+            except (httpx.RequestError, HttpStatusError) as error:
+                pause = self._pause_after(error, attempt)
+            time.sleep(pause)
+            attempt += 1
 
-    async def arequest(
-            self,
-            method: str,
-            path: str,
-            params: Dict[str, Any] = None,
-            data: Any = None,
-            headers: Optional[Dict[str, str]] = None,
-            localized: bool = True,
-    ) -> str:
-        if self._async_session is None:
-            raise GooglePlayError("Async session is not configured for this Requester")
+    async def asend(self, request: HttpRequest) -> str:
+        session = await self._async_session()
+        attempt = 0
+        while True:
+            await self._throttle.await_start()
+            try:
+                return self._body(await session.request(**self._arguments(request)))
+            except (httpx.RequestError, HttpStatusError) as error:
+                pause = self._pause_after(error, attempt)
+            await asyncio.sleep(pause)
+            attempt += 1
 
-        await self._await_for_throttle()
-        arguments = self._arguments(method, path, params, data, headers, localized)
-        try:
-            response = await self._async_session.request(**arguments)
-        except httpx.RequestError as error:
-            raise NetworkError(f"Network error: {error}") from error
-        return self._body(response)
+    def _pause_after(self, error: Exception, attempt: int) -> float:
+        """Returns the time until the next attempt, or raises the error of the last one."""
+        passing = isinstance(error, PASSING_ERRORS) or (
+            isinstance(error, HttpStatusError) and error.status_code in PASSING_STATUS
+        )
+        if passing and attempt < self._retries:
+            longest = min(RETRY_PAUSE * 2 ** min(attempt, 10), MAX_RETRY_PAUSE)
+            return longest * random.uniform(0.5, 1)
+        if isinstance(error, HttpStatusError):
+            raise error
+        # Some errors of httpx have no text.
+        text = f"{type(error).__name__}: {error}".removesuffix(": ")
+        raise NetworkError(f"Network error: {text}") from error
 
-    def _arguments(
-            self,
-            method: str,
-            path: str,
-            params: Optional[Dict[str, Any]],
-            data: Any,
-            headers: Optional[Dict[str, str]],
-            localized: bool,
-    ) -> Dict[str, Any]:
+    def _arguments(self, request: HttpRequest) -> Dict[str, Any]:
+        params = dict(request.params)
+        if request.localized:
+            for name, value in self._locale.items():
+                params.setdefault(name, value)
         return {
-            "method": method,
-            "url": f"{self.BASE_URL}{path}",
-            "params": self.merge_locale_params(params) if localized else params,
-            "data": data,
-            "headers": {**self._headers, **(headers or {})},
+            "method": request.method,
+            "url": f"{self.BASE_URL}{request.path}",
+            "params": params,
+            "data": request.data,
+            "headers": self._headers,
         }
 
     @staticmethod
@@ -179,41 +232,3 @@ class Requester:
         if response.content.startswith(GZIP_MAGIC):
             return _unpack(response.content)
         return response.text
-
-    def get(
-            self,
-            path: str,
-            params: Dict[str, Any] = None,
-            headers: Optional[Dict[str, str]] = None,
-            localized: bool = True,
-    ) -> str:
-        return self.request("GET", path, params=params, headers=headers, localized=localized)
-
-    async def aget(
-            self,
-            path: str,
-            params: Dict[str, Any] = None,
-            headers: Optional[Dict[str, str]] = None,
-            localized: bool = True,
-    ) -> str:
-        return await self.arequest(
-            "GET", path, params=params, headers=headers, localized=localized
-        )
-
-    def post(
-            self,
-            path: str,
-            params: Dict[str, Any] = None,
-            data: Any = None,
-            headers: Optional[Dict[str, str]] = None
-    ) -> str:
-        return self.request("POST", path, params=params, data=data, headers=headers)
-
-    async def apost(
-            self,
-            path: str,
-            params: Dict[str, Any] = None,
-            data: Any = None,
-            headers: Optional[Dict[str, str]] = None,
-    ) -> str:
-        return await self.arequest("POST", path, params=params, data=data, headers=headers)

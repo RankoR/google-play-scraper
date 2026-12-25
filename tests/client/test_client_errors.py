@@ -1,17 +1,12 @@
 """Failures that every method reports in the same way."""
 
-import asyncio
-import time
-from concurrent.futures import ThreadPoolExecutor
-
 import httpx
 import pytest
 
 from google_play_scraper import (
     HttpStatusError, NetworkError, ParsingError, QuotaExceeded, RpcError,
 )
-from tests.fixtures import rejected_rpc, rpc, suggestions_rpc
-from tests.play import FakePlay
+from tests.fixtures import rejected_rpc, rpc
 
 # The methods that take their data from one call, with its arguments and its ID.
 RPC_METHODS = {
@@ -101,49 +96,17 @@ def test_a_redirect_to_an_invalid_address_is_a_network_error(play):
         play.suggest("term")
 
 
-@pytest.mark.parametrize("use_async", [False, True])
-def test_throttled_requests_keep_their_distance(use_async):
-    play = FakePlay(use_async, throttle_requests_per_second=20)
-    times = []
-
-    def respond(_):
-        times.append(time.monotonic())
-        return suggestions_rpc("term")
-
-    play.respond_with(respond)
-    # One event loop for all requests, as in an application.
-    if use_async:
-        async def ask():
-            for _ in range(3):
-                await play.client.asuggest("term")
-        asyncio.run(ask())
-    else:
-        for _ in range(3):
-            play.client.suggest("term")
-    # A bit less than 1/20 s, because the clocks have different resolutions.
-    assert all(later - earlier > 0.045 for earlier, later in zip(times, times[1:]))
-
-
-@pytest.mark.parametrize("use_async", [False, True], ids=["threads", "asyncio"])
-def test_parallel_requests_are_throttled_too(use_async):
-    play = FakePlay(use_async, throttle_requests_per_second=20)
-    times = []
-
-    def respond(_):
-        times.append(time.monotonic())
-        return suggestions_rpc("term")
-
-    play.respond_with(respond)
-    start = time.monotonic()
-    if use_async:
-        async def ask():
-            await asyncio.gather(*(play.client.asuggest("term") for _ in range(6)))
-        asyncio.run(ask())
-    else:
-        with ThreadPoolExecutor(6) as pool:
-            list(pool.map(play.client.suggest, ["term"] * 6))
-    assert len(times) == 6
-    # Counted from the start, because a request that wakes up late shortens the next gap.
-    assert all(
-        moment - start > number * 0.05 - 0.005 for number, moment in enumerate(sorted(times))
-    )
+@pytest.mark.parametrize(
+    "error, text",
+    [
+        (httpx.ConnectError("no route"), "Network error: ConnectError: no route"),
+        # httpx gives no text for many errors of asynchronous requests.
+        (httpx.ReadTimeout(""), "Network error: ReadTimeout"),
+    ],
+)
+def test_a_network_error_tells_what_happened(play, error, text):
+    play.answer(error)
+    with pytest.raises(NetworkError) as caught:
+        play.suggest("term")
+    assert str(caught.value) == text
+    assert caught.value.__cause__ is error

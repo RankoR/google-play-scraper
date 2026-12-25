@@ -84,6 +84,11 @@ def test_an_unknown_promotion_is_empty_also_when_its_page_is_folded(play):
     assert play.answer(rpc("WY8VIe", [None, page])).promotion("promotion_unknown") == []
 
 
+@pytest.mark.parametrize("section", [plain(), search_section([])])
+def test_an_empty_list_of_cards_is_empty(play, section):
+    assert play.answer(promotion_rpc(section)).promotion("a") == []
+
+
 def test_unreadable_cards_are_skipped_when_others_are_readable(play):
     section = search_section([["moved"], card("com.example.one")])
     assert ids(play.answer(promotion_rpc(section)).promotion("a")) == ["com.example.one"]
@@ -96,7 +101,6 @@ def test_unreadable_cards_are_skipped_when_others_are_readable(play):
         rpc("WY8VIe", [None, []]),
         rpc("WY8VIe", [None, [None, []]]),
         promotion_rpc([{"30": ["moved"]}]),
-        promotion_rpc(plain()),
         promotion_rpc(search_section([["moved"]])),
     ],
 )

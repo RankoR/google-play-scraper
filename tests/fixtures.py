@@ -229,12 +229,6 @@ def featured_section(record, app_id="com.example.featured", link_id=None):
     return section
 
 
-def notice_section(text="No results for example"):
-    section = []
-    put(section, [25], [[[None, text], None, 1]])
-    return section
-
-
 def search_html(*sections):
     return html_data(ds4=[[None, list(sections)], ["TRACKING"]])
 

@@ -144,9 +144,12 @@ def read_cards(
 ) -> Optional[List[AppOverview]]:
     """Reads a list of cards and skips single unreadable ones.
 
-    `card_path` leads from a list entry to its card. Returns `None` when there is
-    no readable card: then Google changed the format, and an empty result would be wrong.
+    `card_path` leads from a list entry to its card. Returns `None` when there is no list,
+    or no readable card in it: then Google changed the format, and an empty result would be
+    wrong.
     """
+    if cards == []:
+        return []
     apps = []
     for entry in items(cards):
         app = read_card(at(entry, *card_path))

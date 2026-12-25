@@ -85,7 +85,7 @@ def read_sections(answer: Any) -> AppPage:
         return AppPage([])
     apps: List[AppOverview] = []
     token = None
-    notice = unreadable = False
+    no_cards = notice = unreadable = False
     for section in items(answer, 0, 1):
         # Field 24 holds the featured result, which Play shows above the others.
         featured, results = at(section, 23), at(section, 22)
@@ -101,6 +101,7 @@ def read_sections(answer: Any) -> AppPage:
             if cards is None:
                 # Without its cards, the answer would look like one with few results.
                 raise ParsingError("Unexpected search response: no readable results")
+            no_cards = no_cards or not cards
             apps.extend(cards)
             token = token or page_token(section)
         # Field 26 is a notice: "No results for...", or "Showing results for..." above
@@ -111,7 +112,8 @@ def read_sections(answer: Any) -> AppPage:
             unreadable = True
             logger.warning("search: skipping a section in an unknown format")
     # The website sends a notice alone when nothing was found.
-    if not apps and (unreadable or not notice or not has_only_sections(answer, 0)):
+    is_empty = no_cards or (notice and has_only_sections(answer, 0))
+    if not apps and (unreadable or not is_empty):
         raise ParsingError("Unexpected search response: no recognized results")
     return AppPage(apps, token)
 

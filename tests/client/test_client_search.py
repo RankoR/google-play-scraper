@@ -59,11 +59,11 @@ def test_ends_without_a_token(play):
     assert len(play.search("example", num=9)) == 2
 
 
-def test_ends_when_a_page_adds_nothing(play):
-    play.answer(
-        search_rpc(section_of("com.example.one", token="PAGE_2")),
-        next_page_rpc(section_of("com.example.one", token="PAGE_3")),
-    )
+@pytest.mark.parametrize(
+    "last", [section_of("com.example.one", token="PAGE_3"), section_of(token="PAGE_3")]
+)
+def test_ends_when_a_page_adds_nothing(play, last):
+    play.answer(search_rpc(section_of("com.example.one", token="PAGE_2")), next_page_rpc(last))
     assert ids(play.search("example", num=9)) == ["com.example.one"]
 
 
@@ -81,7 +81,7 @@ def test_ends_when_a_token_repeats(play):
         (500, HttpStatusError),
         (429, QuotaExceeded),
         (next_page_rpc(search_section([["moved"]])), ParsingError),
-        (next_page_rpc(section_of(token="PAGE_3")), ParsingError),
+        (next_page_rpc(put(section_of(token="PAGE_3"), [22, 0], None)), ParsingError),
         (rpc("qnKhOb", []), ParsingError),
     ],
 )
@@ -234,6 +234,10 @@ def test_a_search_page_with_only_a_notice_is_empty(play):
     assert play.answer(REFUSED, page).search("example") == []
 
 
+def test_an_empty_list_of_results_is_empty(play):
+    assert play.answer(search_rpc(section_of())).search("example") == []
+
+
 def test_an_unknown_section_next_to_readable_ones_does_no_harm(play, caplog):
     page = search_rpc(["unknown"], section_of("com.example.one"))
     assert ids(play.answer(page).search("example")) == ["com.example.one"]
@@ -261,7 +265,9 @@ NOTICE = notices("Showing results for")
     [
         [],
         [["unknown"]],
-        [section_of()],
+        [put(section_of(), [22, 0], None)],
+        [section_of(), ["unknown"]],
+        [section_of(), featured_section([[None]])],
         [search_section([["moved"]])],
         [MOVED],
         [NOTICE, MOVED],

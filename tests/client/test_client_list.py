@@ -112,6 +112,10 @@ def test_skips_a_card_without_an_id_or_a_title(play, caplog):
     assert len(caplog.records) == 3
 
 
+def test_a_chart_with_an_empty_list_of_cards_is_empty(play):
+    assert play.answer(chart_rpc([])).list() == []
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -119,7 +123,6 @@ def test_skips_a_card_without_an_id_or_a_title(play, caplog):
         rpc("vyAe2", []),
         rpc("vyAe2", [[]]),
         rpc("vyAe2", [[None, [[["unknown"]]]]]),
-        chart_rpc([]),
         chart_rpc([["moved"], ["moved"]]),
     ],
 )

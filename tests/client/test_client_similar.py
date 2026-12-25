@@ -92,6 +92,10 @@ def test_a_missing_group_is_empty(play):
     assert play.similar("com.example.app", AppCluster.SAME_DEVELOPER) == []
 
 
+def test_a_group_with_an_empty_list_of_cards_is_empty(play):
+    assert play.answer(similar_rpc(similar_cluster())).similar("com.example.app") == []
+
+
 def test_a_missing_application(play):
     with pytest.raises(AppNotFound, match="com.example.app"):
         play.answer(rejected_rpc("ag2B9c", 5)).similar("com.example.app")
@@ -106,7 +110,6 @@ UNKNOWN = cluster("com.example.one", name="future")
         rpc("ag2B9c", []),
         similar_rpc(),
         similar_rpc(UNKNOWN),
-        similar_rpc(similar_cluster()),
         similar_rpc(put(similar_cluster(), [21, 0], [["moved"]])),
         similar_rpc(put(similar_cluster(), [21, 0], None)),
     ],

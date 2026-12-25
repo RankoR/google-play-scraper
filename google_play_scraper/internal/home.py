@@ -130,8 +130,7 @@ def parse_home(body: str, rpc_id: str) -> HomePage:
 
 def read_row(section: Any) -> Optional[HomeRow]:
     title = nonempty(at(section, 21, 1, 0))
-    cards = at(section, 21, 0)
-    apps = [] if cards == [] else read_cards(cards, [], "home")
+    apps = read_cards(at(section, 21, 0), [], "home")
     if title is None or apps is None:
         return None
     return HomeRow(title=title, apps=apps, more_url=store_link(at(section, 21, 1, 2, 4, 2)))

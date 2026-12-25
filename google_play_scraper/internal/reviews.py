@@ -3,7 +3,7 @@
 import logging
 from typing import Any, List, Optional
 
-from .extractor import ElementSpec, at, extract_from_spec, integer, text, timestamp, url
+from .extractor import ElementSpec, at, extract_from_spec, integer, nonempty, text, timestamp, url
 from .operation import Locale, Operation, rpc_request
 from .parser import parse_rpc_response
 from ..constants import Sort
@@ -21,6 +21,7 @@ REVIEW_SPECS = {
     "user_image": ElementSpec([1, 1, 3, 2], url),
     "date": ElementSpec([5, 0], timestamp),
     "score": ElementSpec([2], integer),
+    "title": ElementSpec([3], nonempty),
     "text": ElementSpec([4], text),
     "reply_date": ElementSpec([7, 2, 0], timestamp),
     "reply_text": ElementSpec([7, 1], text),

@@ -158,6 +158,7 @@ def review_row(review_id="review-1", **changes):
         ([1, 0], "Example User"),
         ([1, 1], image("https://example.test/user.png")),
         ([2], 5),
+        ([3], "Example title"),
         ([4], "Example review"),
         ([5], [1_600_000_000, 0]),
         ([6], 7),

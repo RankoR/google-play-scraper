@@ -125,8 +125,10 @@ class Review(BaseModel):
     id: str
     user_name: str
     user_image: Optional[HttpUrl] = None
+    # Time of the last edit, or of the creation of an unedited review.
     date: Optional[datetime] = None
     score: int
+    # Google keeps a title for few reviews.
     title: Optional[str] = None
     text: Optional[str] = None
     reply_date: Optional[datetime] = None

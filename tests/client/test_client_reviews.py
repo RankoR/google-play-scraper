@@ -11,7 +11,7 @@ def test_reads_reviews_and_the_token_of_the_next_page(play):
     assert token == "NEXT_REVIEWS"
     assert (review.id, review.user_name, review.score) == ("review-1", "Example User", 5)
     assert str(review.user_image) == "https://example.test/user.png"
-    assert review.text == "Example review"
+    assert (review.title, review.text) == ("Example title", "Example review")
     assert review.date == datetime.fromtimestamp(1_600_000_000)
     assert review.reply_text == "Example reply"
     assert review.reply_date == datetime.fromtimestamp(1_600_000_001)
@@ -41,6 +41,12 @@ def test_a_row_with_only_the_required_fields_is_readable(play):
     (review,), token = play.answer(reviews_rpc(row, token=None)).reviews("com.example.app")
     assert (review.thumbs_up, review.text, review.date, review.reply_text) == (0, None, None, None)
     assert token is None
+
+
+@pytest.mark.parametrize("title", [None, "", 5])
+def test_most_reviews_have_no_title(play, title):
+    (review,), _ = play.answer(reviews_rpc(review_row(_3=title))).reviews("com.example.app")
+    assert review.title is None
 
 
 def test_skips_rows_without_an_id_a_user_or_a_score(play, caplog):

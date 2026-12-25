@@ -33,5 +33,6 @@
 - `developer_id` is always the numeric ID. It was the name for a developer without a page of their
   own. The link is in the new `developer_url`. **Breaking**
 - `developer_address` falls back to the address of the legal entity.
+- `title` of a review is filled when Google sends one.
 - `ParsingError` and `QuotaExceeded` can be imported from `google_play_scraper`.
 - Entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.

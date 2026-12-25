@@ -97,7 +97,7 @@ class GooglePlayClient:
         leaves them as they are, and the asynchronous methods still work. After using
         those, call `aclose()` or use `async with`, which close everything.
 
-        Closing twice does nothing. A synchronous request after it raises `RuntimeError`.
+        Closing it again does nothing. A synchronous request after it raises `RuntimeError`.
         A client that is never closed keeps its connections until it is garbage collected.
         """
         self._requester.close()

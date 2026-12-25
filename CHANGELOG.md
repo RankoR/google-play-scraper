@@ -7,6 +7,7 @@
 - `GooglePlayClient` can be closed: `close()` and `with` for the synchronous methods, `aclose()`
   and `async with` for all connections. A client that is never closed works as before.
 - New `Category.AI_GLASSES`. `categories()` returned it as plain text.
+- Python 3.15 is supported.
 
 ## 0.2.0 (2026-12-25)
 

@@ -54,6 +54,16 @@ def test_the_two_ways_to_close_can_be_combined(client):
     assert closed(client) == (True, True)
 
 
+def test_aclose_closes_the_synchronous_session_even_if_the_other_one_fails(client, monkeypatch):
+    async def fail():
+        raise RuntimeError("Event loop is closed")
+
+    monkeypatch.setattr(client._requester._async_session, "aclose", fail)
+    with pytest.raises(RuntimeError):
+        asyncio.run(client.aclose())
+    assert closed(client) == (True, False)
+
+
 def test_with_closes_the_client_also_after_an_error(client):
     with pytest.raises(KeyError):
         with client as entered:

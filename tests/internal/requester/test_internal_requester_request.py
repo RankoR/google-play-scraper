@@ -200,7 +200,7 @@ class RequesterRequestTest(unittest.TestCase):
         # throttle=2 => delay=0.5s
         requester = self._make_requester(throttle=2)
         requester._next_request_time = 10.5
-        mock_time.return_value = 10.1
+        mock_time.side_effect = [10.1, 10.5]
 
         requester._wait_for_throttle()
 

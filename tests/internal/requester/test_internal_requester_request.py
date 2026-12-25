@@ -266,6 +266,25 @@ class RequesterAsyncRequestTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent_params["gl"], "br")
         self.assertEqual(sent_params["x"], 1)
 
+    @patch("google_play_scraper.internal.request.asyncio.sleep", new_callable=AsyncMock)
+    @patch("google_play_scraper.internal.request.time")
+    async def test_a_late_wake_up_does_not_delay_the_next_turn(self, mock_time, mock_sleep):
+        # throttle=2 => delay=0.5s
+        requester = self._make_requester(throttle=2)
+        requester._next_async_request_time = 10.5
+        mock_time.monotonic.return_value = 10.1
+
+        async def wake_up_late(_):
+            mock_time.monotonic.return_value = 10.8
+
+        mock_sleep.side_effect = wake_up_late
+
+        await requester._await_for_throttle()
+
+        mock_sleep.assert_awaited_once()
+        self.assertAlmostEqual(mock_sleep.call_args.args[0], 0.4, places=6)
+        self.assertEqual(requester._next_async_request_time, 11.0)
+
 
 if __name__ == "__main__":
     unittest.main()

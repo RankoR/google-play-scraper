@@ -18,7 +18,7 @@ def section_of(*app_ids, token=None):
     return search_section([card(app_id) for app_id in app_ids], token)
 
 
-@pytest.mark.parametrize("price, code", [("all", 0), ("free", 1), ("paid", 2), ("unknown", 0)])
+@pytest.mark.parametrize("price, code", [("all", 0), ("free", 1), ("paid", 2)])
 def test_sends_the_term_the_price_and_the_locale(play, price, code):
     play.answer(search_rpc(search_section([])))
     play.search("a term", price=price, lang="pt", country="br")

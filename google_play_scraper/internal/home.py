@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, List, Optional, Union
 
-from .arguments import AGE_CODES
+from .arguments import check_num, check_text, read_age
 from .extractor import at, nonempty
 from .listing import lacks_sections, read_cards, store_link
 from .operation import HttpRequest, Locale, Operation, rpc_request
@@ -46,9 +46,11 @@ def fetch_home(
     num: int,
     locale: Locale,
 ) -> Operation[List[HomeRow]]:
+    check_text("category", category)
+    check_num(num)
     device = DeviceType(device)
-    age_code = AGE_CODES[Age(age)] if age else None
-    if age and (device != DeviceType.PHONE or category != Category.FAMILY):
+    age_code = read_age(age)
+    if age_code is not None and (device != DeviceType.PHONE or category != Category.FAMILY):
         raise ValueError("age works only with Category.FAMILY on the page for phones")
     homes = {DeviceType.PC: [Category.GAME]}.get(device, [Category.APPLICATION, Category.GAME])
     if device != DeviceType.PHONE and category not in homes:

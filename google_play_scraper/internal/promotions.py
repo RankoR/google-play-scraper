@@ -2,7 +2,7 @@
 
 from typing import Any, List, Union
 
-from .arguments import check_text
+from .arguments import check_num, check_text
 from .extractor import at, nonempty
 from .listing import drop_appended_header, lacks_sections, read_cards
 from .operation import HttpRequest, Locale, Operation, rpc_request
@@ -39,7 +39,7 @@ def fetch_promotion(
     promotion: Union[Promotion, str], num: int, locale: Locale
 ) -> Operation[List[AppOverview]]:
     check_text("promotion", promotion)
-    if num <= 0:
+    if check_num(num) <= 0:
         return []
     arguments = [[None, PAGE_SPEC, [[promotion, 2]]], [1]]
     page = parse_promotion((yield rpc_request("WY8VIe", arguments, locale)))

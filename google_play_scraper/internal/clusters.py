@@ -4,7 +4,7 @@ import logging
 from typing import Any, List, Optional, Union
 from urllib.parse import urlsplit
 
-from .arguments import check_app_id
+from .arguments import check_app_id, check_num
 from .extractor import at, nonempty, text
 from .listing import lacks_sections, read_cards
 from .operation import NOT_FOUND, HttpRequest, Locale, Operation, rpc_request
@@ -27,7 +27,7 @@ def fetch_similar(
 ) -> Operation[List[AppOverview]]:
     check_app_id(app_id)
     cluster = AppCluster(cluster)
-    if num <= 0:
+    if check_num(num) <= 0:
         return []
     page = parse_similar((yield similar_request(app_id, locale)), app_id, cluster)
     return (yield from follow_pages(page, num, "similar", locale))

@@ -3,7 +3,7 @@
 import logging
 from typing import Any, List, Optional
 
-from .arguments import check_text
+from .arguments import check_num, check_text, read_price
 from .extractor import at, items, nonempty, text
 from .listing import (
     RECORD_SPECS, drop_appended_header, lacks_sections, query_param, read_cards, read_fields,
@@ -16,8 +16,6 @@ from ..models import AppOverview
 
 logger = logging.getLogger(__name__)
 
-PRICES = {"free": 1, "paid": 2, "all": 0}
-
 # Each page has 50 results, which is the maximum. 12 is the component with the cards.
 PAGE_SPEC = [[8, [50, 50]], None, None, [12]]
 
@@ -26,9 +24,9 @@ def search_apps(
     term: str, num: int, price: str, locale: Locale
 ) -> Operation[List[AppOverview]]:
     check_text("term", term)
-    if num <= 0:
+    price_code = read_price(price)
+    if check_num(num) <= 0:
         return []
-    price_code = PRICES.get(price, 0)
     try:
         page = parse_search((yield search_request(term, price_code, locale)))
     except ENDPOINT_FAILURES as error:

@@ -42,7 +42,7 @@ def fetch_sitemap_index() -> Operation[List[str]]:
 
 
 def fetch_sitemap(file: str) -> Operation[List[SitemapEntry]]:
-    match = SITEMAP_FILE.fullmatch(file)
+    match = SITEMAP_FILE.fullmatch(file) if isinstance(file, str) else None
     if match is None:
         raise ValueError(f"file must be {BASE_URL}/sitemaps/<name>.xml.gz: {file!r}")
     return parse_sitemap((yield file_request(match[1])))

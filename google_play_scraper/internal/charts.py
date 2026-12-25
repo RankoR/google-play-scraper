@@ -2,7 +2,7 @@
 
 from typing import List, Union
 
-from .arguments import AGE_CODES
+from .arguments import check_num, check_text, read_age
 from .extractor import at
 from .listing import lacks_sections, read_cards
 from .operation import Locale, Operation, rpc_request
@@ -19,10 +19,11 @@ def list_apps(
     num: int,
     locale: Locale,
 ) -> Operation[List[AppOverview]]:
-    chart = [2, collection, category]
-    if age:
-        chart.append(AGE_CODES[Age(age)])
-    if num <= 0:
+    chart = [2, check_text("collection", collection), check_text("category", category)]
+    age_code = read_age(age)
+    if age_code is not None:
+        chart.append(age_code)
+    if check_num(num) <= 0:
         return []
     # 113 is the component for charts. Without it the answer is empty.
     arguments = [[None, [[8, [20, num]], None, None, [113]], chart]]

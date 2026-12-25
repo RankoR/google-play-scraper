@@ -3,7 +3,7 @@
 import logging
 from typing import Any, List, Optional, Union
 
-from .arguments import check_app_id, check_text
+from .arguments import check_app_id, check_num, check_text, is_whole, read_sort
 from .extractor import (
     ElementSpec, at, boolean, extract_from_spec, integer, items, nonempty, plain_text, text,
     timestamp, url,
@@ -52,6 +52,10 @@ def read_answers(answers: Any) -> List[ReviewAnswer]:
     return result
 
 
+def read_score(value: Any) -> Optional[int]:
+    return value if is_whole(value) and value in range(1, 6) else None
+
+
 REVIEW_SPECS = {
     "id": ElementSpec([0], text),
     "user_name": ElementSpec([1, 0], text),
@@ -70,7 +74,7 @@ REVIEW_SPECS = {
 
 def fetch_reviews(
     app_id: str,
-    sort: Sort,
+    sort: Union[Sort, str, int],
     num: int,
     pagination_token: Optional[str],
     locale: Locale,
@@ -82,20 +86,27 @@ def fetch_reviews(
     app_version_code: Optional[int] = None,
 ) -> Operation[tuple[List[Review], Optional[str]]]:
     check_app_id(app_id)
-    if not 1 <= num <= MAX_PAGE_SIZE:
+    sort = read_sort(sort)
+    if not 1 <= check_num(num) <= MAX_PAGE_SIZE:
         raise ValueError(f"num must be between 1 and {MAX_PAGE_SIZE}")
-    if score is not None and score not in range(1, 6):
+    if pagination_token is not None:
+        check_text("pagination_token", pagination_token)
+    if score is not None and read_score(score) is None:
         raise ValueError("score must be between 1 and 5")
     if keyword is not None:
         check_text("keyword", keyword)
         # For any other country Google sends an empty list, which would look like a
         # search without matches.
-        if locale["gl"].lower() != "us":
+        if str(locale["gl"]).lower() != "us":
             raise ValueError("keyword works only with the country us; lang selects the reviews")
     if device_codename is not None:
         check_text("device_codename", device_codename)
-    if app_version_code is not None and not 1 <= app_version_code < 2**31:
+    if app_version_code is not None and not (
+        is_whole(app_version_code) and 1 <= app_version_code < 2**31
+    ):
         raise ValueError("app_version_code must be positive and fit in 32 bits")
+    sentiment = None if sentiment is None else ReviewSentiment(sentiment)
+    device_type = None if device_type is None else DeviceType(device_type)
     # Google rejects the first pair. In the others it silently ignores one filter, so
     # the result would hold reviews that the caller excluded.
     for conflict, names in [
@@ -113,9 +124,9 @@ def fetch_reviews(
         app_version_code,
         None,
         None,
-        SENTIMENTS[ReviewSentiment(sentiment)] if sentiment else None,
+        SENTIMENTS[sentiment] if sentiment else None,
         None,
-        DEVICES[DeviceType(device_type)] if device_type else None,
+        DEVICES[device_type] if device_type else None,
         keyword,
     ]
     arguments = [

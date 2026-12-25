@@ -32,6 +32,11 @@ def read_pc_version(record: Any) -> Optional[PcVersion]:
         name, value = nonempty(at(entry, 0)), nonempty(at(entry, 1))
         if value:
             requirements.append(
-                SystemRequirement(name=name and name.strip().rstrip(":"), value=value.strip())
+                SystemRequirement(name=name and _without_colon(name), value=value.strip())
             )
     return PcVersion(native=at(version, 2) is not None, requirements=requirements)
+
+
+def _without_colon(name: str) -> Optional[str]:
+    # Chinese has a wide colon, and French a space in front of it.
+    return name.strip().rstrip(":\uff1a").rstrip() or None

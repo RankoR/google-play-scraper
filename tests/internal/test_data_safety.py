@@ -2,7 +2,7 @@ import pytest
 
 from google_play_scraper import DataCategory, DataPurpose, DataType, DeclaredData
 from google_play_scraper.internal.data_safety import CATEGORIES, PURPOSES, TYPES, read_data_safety
-from tests.fixtures import data_safety_declaration, put
+from tests.fixtures import data_safety_declaration, fold, put
 
 
 def read(declaration):
@@ -37,6 +37,17 @@ def test_reads_the_data_and_the_practices():
     assert (safety.encrypted_in_transit, safety.deletion_on_request) == (True, False)
     assert [str(link) for link in safety.deletion_urls] == ["https://example.test/delete-account"]
     assert safety.independent_security_review is False
+
+
+@pytest.mark.parametrize("keep", range(4))
+def test_folded_links_read_the_same(keep):
+    account, data = ([None, None, f"https://example.test/{name}"] for name in ("account", "data"))
+    links = [account, data, False, False]
+    one, other = (
+        read([True, None, [True, True, form]]) for form in (links, fold(links, keep))
+    )
+    assert one == other
+    assert [link.path for link in other.deletion_urls] == ["/account", "/data"]
 
 
 def test_an_empty_declaration_differs_from_no_declaration():

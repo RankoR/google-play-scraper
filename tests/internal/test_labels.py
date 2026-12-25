@@ -4,7 +4,7 @@ from google_play_scraper import Age, Category, ChartRank, Tag, TeacherNote
 from google_play_scraper.internal.labels import (
     read_category, read_chart_rank, read_children, read_tags,
 )
-from tests.fixtures import app_record, put, tags
+from tests.fixtures import app_record, fold, put, tags, teacher_notes
 
 
 def test_an_unknown_category_stays_visible():
@@ -59,6 +59,27 @@ def test_reads_folded_notes():
     assert read_children(record).teacher_notes == [
         TeacherNote(title="Learning", points=["Numbers"])
     ]
+
+
+@pytest.mark.parametrize("keep", range(4))
+def test_folded_tags_read_the_same(keep):
+    (puzzle,), (match_three,) = tags()[0][0], tags()[1]
+    folded = [[[fold(puzzle, keep)]], [fold(match_three, keep)]]
+    assert read_tags(folded) == read_tags(tags())
+
+
+@pytest.mark.parametrize("keep", range(2))
+def test_a_folded_list_of_tag_groups_reads_the_same(keep):
+    assert read_tags(fold(tags(), keep)) == read_tags(tags())
+
+
+@pytest.mark.parametrize("keep", range(2))
+def test_a_folded_note_reads_the_same(keep):
+    record = app_record()
+    complete = read_children(record)
+    heading, _, learning, varying = teacher_notes()
+    put(record, [116], [heading, None, fold(learning, keep), [fold(varying[0], keep)]])
+    assert read_children(record) == complete
 
 
 @pytest.mark.parametrize("code", [3, 4, None])

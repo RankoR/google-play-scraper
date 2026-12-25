@@ -97,7 +97,7 @@ def read_data_safety(record: Any) -> Optional[DataSafety]:
             deletable if deletable or (declares_data and links is not None) else None
         ),
         # Two links and two flags. An unused link is an empty text.
-        deletion_urls=[link for entry in items(links) if (link := url(at(entry, 2)))],
+        deletion_urls=[link for _, entry in fields(links) if (link := url(at(entry, 2)))],
         independent_security_review=boolean(at(declaration, 3, 0)) is True,
     )
 
@@ -122,6 +122,6 @@ def _read_entries(declaration: Any) -> Tuple[List[DeclaredData], List[DeclaredDa
                 if at(entry, 1, 5) is not None:
                     shared.append(data)
                 if at(entry, 1, 3) is not None:
-                    optional = {1: True, 2: False}.get(integer(at(entry, 1, 3, 3)))
+                    optional = {1: True, 2: False}.get(integer(at(entry, 1, 3, 3)) or 0)
                     collected.append(data.model_copy(update={"optional": optional}))
     return shared, collected

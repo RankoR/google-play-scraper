@@ -4,12 +4,13 @@ from typing import List, Union
 
 from .extractor import at
 from .listing import lacks_sections, read_cards
-from .operation import RPC_PATH, HttpRequest, Locale, Operation
+from .operation import Locale, Operation, rpc_request
 from .parser import parse_rpc_response
-from .request_constants import LIST_PAYLOAD_TEMPLATE
 from ..constants import Age, Category, Collection
 from ..exceptions import ParsingError
 from ..models import AppOverview
+
+AGE_CODES = {Age.FIVE_UNDER: 2, Age.SIX_EIGHT: 3, Age.NINE_UP: 4}
 
 
 def list_apps(
@@ -19,24 +20,14 @@ def list_apps(
     num: int,
     locale: Locale,
 ) -> Operation[List[AppOverview]]:
-    params = {
-        "rpcids": "vyAe2",
-        "source-path": "/store/apps",
-        "f.sid": "-4178618388443751758",
-        "bl": "boq_playuiserver_20220612.08_p0",
-        **locale,
-        "authuser": "0",
-        "soc-app": "121",
-        "soc-platform": "1",
-        "soc-device": "1",
-        "_reqid": "82003",
-        "rt": "c",
-    }
+    chart = [2, collection, category]
     if age:
-        params["age"] = age
-    payload = LIST_PAYLOAD_TEMPLATE.format(num=num, collection=collection, category=category)
-    headers = {"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"}
-    return parse_chart((yield HttpRequest("POST", RPC_PATH, params, payload, headers)))
+        chart.append(AGE_CODES[Age(age)])
+    if num <= 0:
+        return []
+    # 113 is the component for charts. Without it the answer is empty.
+    arguments = [[None, [[8, [20, num]], None, None, [113]], chart]]
+    return parse_chart((yield rpc_request("vyAe2", arguments, locale)))
 
 
 def parse_chart(body: str) -> List[AppOverview]:

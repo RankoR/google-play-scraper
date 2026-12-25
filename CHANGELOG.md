@@ -13,6 +13,8 @@
   empty list. **Breaking**
 - `reviews()` accepts a `num` from 1 to 4500, the most that Google allows, and raises `ValueError`
   otherwise. A larger number gave an empty page without an error. **Breaking**
+- The `age` of `list()` has an effect: it was sent where Google does not read it. An unknown age
+  range raises `ValueError`.
 - Fields that Google sends in the folded form of a record are read. Most applications lost some of
   their details, such as `updated` and `version`, without an error.
 - A missing or invalid optional value no longer fails the whole application or review page. Details

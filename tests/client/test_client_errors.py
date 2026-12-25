@@ -10,6 +10,7 @@ from tests.fixtures import rejected_rpc, rpc
 
 # The methods that take their data from one call, with its arguments and its ID.
 RPC_METHODS = {
+    "categories": ((), "KT5WVe"),
     "developer": (("1000000000000000001",), "Ws7gDc"),
     "developer_apps": (("1000000000000000001",), "MRTdke"),
     "list": ((), "vyAe2"),

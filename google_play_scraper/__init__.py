@@ -10,8 +10,8 @@ from .exceptions import (
     ReviewNotFound, RpcError,
 )
 from .models import (
-    AppDetails, AppOverview, ChartRank, ChildrenAudience, DataSafety, DeclaredData,
-    DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
+    AppDetails, AppOverview, CategoryInfo, ChartRank, ChildrenAudience, DataSafety,
+    DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
     ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SitemapEntry, SystemRequirement, Tag, TeacherNote,
 )
 
@@ -47,6 +47,7 @@ __all__ = [
     "RpcError",
     "AppDetails",
     "AppOverview",
+    "CategoryInfo",
     "ChartRank",
     "ChildrenAudience",
     "DataSafety",

@@ -7,6 +7,7 @@ from .constants import (
 )
 from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
+from .internal.categories import fetch_categories
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
@@ -18,7 +19,7 @@ from .internal.search import search_apps
 from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
 from .internal.suggestions import suggest_terms
 from .models import (
-    AppDetails, AppOverview, Developer, Review, ReviewVersion, SitemapEntry,
+    AppDetails, AppOverview, CategoryInfo, Developer, Review, ReviewVersion, SitemapEntry,
 )
 
 T = TypeVar("T")
@@ -431,3 +432,15 @@ class GooglePlayClient:
 
     async def asitemap(self, file: str) -> List[SitemapEntry]:
         return await self._arun(fetch_sitemap(file))
+
+    def categories(self, lang: str = None, country: str = None) -> List[CategoryInfo]:
+        """Fetches the categories in the menu of the store, with localized names.
+
+        The menu depends on the country: some countries list the `FAMILY_*` themes and
+        others only the kids category. It never lists `Category.APPLICATION`, which stands
+        for all apps. A listed category can have empty charts.
+        """
+        return self._run(fetch_categories(self._locale(lang, country)))
+
+    async def acategories(self, lang: str = None, country: str = None) -> List[CategoryInfo]:
+        return await self._arun(fetch_categories(self._locale(lang, country)))

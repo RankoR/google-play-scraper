@@ -335,6 +335,36 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def menu_link(path, name):
+    return [6, [path, name, None, None, None, False], name]
+
+
+def categories_rpc():
+    """The menu of the store, with the categories between other groups."""
+    category = "/store/apps/category/"
+    applications = [
+        menu_link(f"{category}ART_AND_DESIGN", "Art & Design"),
+        menu_link(f"{category}FUTURE_CATEGORY", "Future"),
+        menu_link("/store/appstores", "Other stores"),
+    ]
+    games = [menu_link(f"{category}GAME_ACTION", "Action")]
+    kids = [
+        menu_link(f"{category}FAMILY?age=AGE_RANGE1", "Ages up to 5"),
+        menu_link(f"{category}FAMILY_PRETEND", "Pretend Play"),
+    ]
+    sections = [
+        [5, None, None, applications, "no-heading"],
+        [5, [f"{category}GAME", "Games"], "Games", games],
+        [5, [f"{category}FAMILY", "Kids"], "Kids", kids],
+    ]
+    groups = [
+        [1, ["/store/apps", "Home"]],
+        [2, None, "Categories", sections],
+        [8, None, None, [[4, ["/settings", "Settings"], ""]]],
+    ]
+    return rpc("KT5WVe", [[None, groups, True]])
+
+
 def robots_txt(*names):
     lines = [f"Sitemap: https://play.google.com/sitemaps/{name}\n" for name in names]
     return "User-agent: *\nDisallow: /_\nAllow: /store/\n\n" + "".join(lines)

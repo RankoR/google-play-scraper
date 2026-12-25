@@ -345,3 +345,14 @@ class SitemapEntry(BaseModel):
     kind: SitemapKind
     # For the kinds `APPLICATION` and `PC_GAME`.
     app_id: Optional[str] = None
+
+
+class CategoryInfo(BaseModel):
+    """A category in the menu of the store."""
+    # Plain text for a category that this version does not know.
+    category: Union[Category, str]
+    # Localized.
+    name: str
+    # `Category.GAME` for a category of games, and `Category.FAMILY` for a theme of the
+    # kids category.
+    parent: Union[Category, str, None] = None

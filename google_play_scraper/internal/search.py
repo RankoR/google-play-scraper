@@ -2,8 +2,8 @@
 
 from typing import Any, List, Optional
 
-from .extractor import at, extract_from_spec, items, text
-from .listing import RECORD_SPECS, logger, query_param, read_cards
+from .extractor import at, items, text
+from .listing import RECORD_SPECS, logger, query_param, read_cards, read_fields
 from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
 from ..exceptions import ParsingError
@@ -65,7 +65,7 @@ def read_featured(featured: Any) -> Optional[AppOverview]:
     app_id = text(at(featured, 16, 11, 0, 0)) or query_param(
         at(featured, 17, 0, 0, 4, 2), "id"
     )
-    fields = extract_from_spec(at(featured, 16, 2), RECORD_SPECS)
+    fields = read_fields(at(featured, 16, 2), RECORD_SPECS)
     if not app_id or fields["title"] is None:
         return None
     return AppOverview(app_id=app_id, **fields)

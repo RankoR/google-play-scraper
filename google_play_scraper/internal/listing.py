@@ -5,10 +5,12 @@ result. A card is the short form, used in lists.
 """
 
 import logging
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urljoin, urlsplit
 
-from .extractor import ElementSpec, at, extract_from_spec, number, plain_text, text, url
+from .extractor import (
+    ElementSpec, at, extract_from_spec, nonempty, number, plain_text, text, url,
+)
 from ..models import AppOverview
 
 logger = logging.getLogger(__name__)
@@ -38,6 +40,8 @@ RECORD_SPECS = {
     "price_text": ElementSpec([57, 0, 0, 0, 0, 1, 0, 2], text),
     "free": ElementSpec([57, 0, 0, 0, 0, 1, 0, 0], is_free),
     "summary": ElementSpec([73, 0, 1], plain_text),
+    # Google puts its translation, when there is one, next to the original.
+    "description_html": ElementSpec([12, 0, 0, 1], nonempty, fallback_path=[72, 0, 1]),
 }
 
 CARD_SPECS = {
@@ -49,12 +53,20 @@ CARD_SPECS = {
     "score_text": ElementSpec([4, 0], text),
     "price_text": ElementSpec([8, 1, 0, 2], text),
     "free": ElementSpec([8, 1, 0, 0], is_free),
-    "summary": ElementSpec([13, 1], plain_text),
+    # The only text on a card is the full description, never the summary.
+    "description_html": ElementSpec([13, 1], text),
 }
 
 
+def read_fields(entry: Any, specs: Dict[str, ElementSpec]) -> Dict[str, Any]:
+    """Reads a record or a card into the arguments of its model."""
+    fields = extract_from_spec(entry, specs)
+    fields["description"] = plain_text(fields["description_html"])
+    return fields
+
+
 def read_card(card: Any) -> Optional[AppOverview]:
-    fields = extract_from_spec(card, CARD_SPECS)
+    fields = read_fields(card, CARD_SPECS)
     if not fields["app_id"] or fields["title"] is None:
         return None
     return AppOverview(**fields)

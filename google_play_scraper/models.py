@@ -50,7 +50,10 @@ CoercedHistogram = Annotated[Dict[str, int], BeforeValidator(_coerce_histogram)]
 
 
 class AppOverview(BaseModel):
-    """Minimal app details used in lists/search."""
+    """Minimal app details used in lists/search.
+
+    `summary` is `None` in lists, because Google sends only the description there.
+    """
     app_id: str
     title: str
     icon: Optional[HttpUrl] = None
@@ -61,12 +64,12 @@ class AppOverview(BaseModel):
     price_text: Optional[str] = None
     free: Optional[bool] = None
     summary: Optional[str] = None
+    description: Optional[str] = None
+    description_html: Optional[str] = None
 
 
 class AppDetails(AppOverview):
     """Detailed app information."""
-    description: Optional[str] = None
-    description_html: Optional[str] = None
     installs: Optional[str] = None
     min_installs: CoercedInt = 0
     max_installs: CoercedInt = 0

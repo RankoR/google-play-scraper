@@ -4,6 +4,8 @@
 
 - Descriptions, summaries and release notes are plain text: entities are decoded and markup is
   removed. `description_html` keeps the original. **Breaking** if you decoded them yourself.
+- The results of `search()` and `list()` have the full description in `description` and
+  `description_html`. It was in `summary`, which is `None` there now. **Breaking**
 - When Google Play sends a localized description, `description` holds it.
 - An answer in an unknown format raises `ParsingError`. It was an empty list, or `AppNotFound` for
   application details. **Breaking**

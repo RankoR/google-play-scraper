@@ -30,8 +30,11 @@ def test_the_featured_result_precedes_the_others(play):
     assert featured.developer == "Example Developer"
     assert (featured.score, featured.price_text, featured.free) == (4.5, "$1.99", False)
     assert featured.summary == "Example summary"
+    assert featured.description == "Line one\r\nLine two"
+    assert featured.description_html == "Line one<br>Line two"
     assert str(featured.icon) == "https://example.test/icon.png"
     assert (other.app_id, other.free) == ("com.example.other", True)
+    assert (other.summary, other.description) == (None, "Example description")
 
 
 def test_the_featured_result_and_cards_can_share_a_section(play):

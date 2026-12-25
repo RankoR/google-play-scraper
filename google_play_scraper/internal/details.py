@@ -3,10 +3,9 @@
 from typing import Any, Optional
 
 from .extractor import (
-    ElementSpec, at, extract_from_spec, integer, items, nonempty, plain_text, text,
-    timestamp, url,
+    ElementSpec, at, integer, items, nonempty, plain_text, text, timestamp, url,
 )
-from .listing import RECORD_SPECS
+from .listing import RECORD_SPECS, read_fields
 from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
 from ..exceptions import AppNotFound, ParsingError
@@ -22,8 +21,6 @@ def read_screenshots(images: Any) -> list:
 
 
 DETAIL_SPECS = {
-    # Google puts its translation, when there is one, next to the original.
-    "description_html": ElementSpec([12, 0, 0, 1], nonempty, fallback_path=[72, 0, 1]),
     "installs": ElementSpec([13, 0], text),
     "min_installs": ElementSpec([13, 1]),
     "max_installs": ElementSpec([13, 2]),
@@ -69,12 +66,11 @@ def parse_app_page(html: str, app_id: str) -> AppDetails:
 
 
 def parse_record(record: Any, app_id: str) -> AppDetails:
-    fields = extract_from_spec(record, {**RECORD_SPECS, **DETAIL_SPECS})
+    fields = read_fields(record, {**RECORD_SPECS, **DETAIL_SPECS})
     if fields["title"] is None:
         raise ParsingError(f"Unexpected app response: no title for {app_id}")
     return AppDetails(
         app_id=app_id,
-        description=plain_text(fields["description_html"]),
         screenshots=read_screenshots(at(record, 78, 0)),
         offers_iap=offers_iap(at(record, 19)),
         **fields,

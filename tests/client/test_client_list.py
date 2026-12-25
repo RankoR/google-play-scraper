@@ -14,7 +14,9 @@ def test_reads_the_cards(play):
     assert (one.developer, one.developer_id) == ("Example Developer", None)
     assert (one.score, one.score_text) == (4.2, "4.2")
     assert (one.free, one.price_text) == (True, "")
-    assert one.summary == "Listed & great\r\nApp"
+    assert one.description == "Listed & great\r\nApp"
+    assert one.description_html == "Listed &amp; great<br><b>App</b>"
+    assert one.summary is None
     assert (two.free, two.price_text) == (False, "$1.99")
 
 

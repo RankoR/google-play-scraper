@@ -1,17 +1,22 @@
 import json
 import re
 from datetime import datetime
-from typing import Optional, List, Union, Dict, Any, Iterator
+from typing import Optional, List, Union, Dict, Any, Iterator, TypeVar
 
 import httpx
 
 from .constants import Category, Collection, Sort, Age
-from .exceptions import AppNotFound
+from .exceptions import AppNotFound, GooglePlayError
 from .internal.extractor import ElementSpec, extract_from_spec
+from .internal.operation import HttpRequest, Operation
 from .internal.parser import ScriptDataParser
 from .internal.request import Requester
 from .internal.request_constants import LIST_PAYLOAD_TEMPLATE
 from .models import AppDetails, AppOverview, Review
+
+T = TypeVar("T")
+
+RPC_PATH = "/_/PlayStoreUi/data/batchexecute"
 
 # Layout of a single app entry, shared by search results and list clusters.
 OVERVIEW_SPECS = {
@@ -168,6 +173,46 @@ class GooglePlayClient:
             default_lang=lang,
             default_country=country,
             async_session=self._async_session,
+        )
+
+    def _run(self, operation: Operation[T]) -> T:
+        try:
+            request = next(operation)
+            while True:
+                try:
+                    body = self._send(request)
+                except GooglePlayError as error:
+                    request = operation.throw(error)
+                else:
+                    request = operation.send(body)
+        except StopIteration as stop:
+            return stop.value
+
+    async def _arun(self, operation: Operation[T]) -> T:
+        try:
+            request = next(operation)
+            while True:
+                try:
+                    body = await self._asend(request)
+                except GooglePlayError as error:
+                    request = operation.throw(error)
+                else:
+                    request = operation.send(body)
+        except StopIteration as stop:
+            return stop.value
+
+    def _send(self, request: HttpRequest) -> str:
+        if request.method == "GET":
+            return self._requester.get(request.path, params=request.params)
+        return self._requester.post(
+            request.path, params=request.params, data=request.data, headers=request.headers
+        )
+
+    async def _asend(self, request: HttpRequest) -> str:
+        if request.method == "GET":
+            return await self._requester.aget(request.path, params=request.params)
+        return await self._requester.apost(
+            request.path, params=request.params, data=request.data, headers=request.headers
         )
 
     def _parse_app_details(self, html: str, app_id: str) -> AppDetails:
@@ -334,23 +379,32 @@ class GooglePlayClient:
         except (IndexError, TypeError):
             return []
 
-    def app(self, app_id: str, lang: str = None, country: str = None) -> AppDetails:
+    def _app(
+        self, app_id: str, lang: Optional[str], country: Optional[str]
+    ) -> Operation[AppDetails]:
         if not app_id:
             raise ValueError("app_id cannot be empty")
-        html = self._requester.get(
-            "/store/apps/details", params={"id": app_id, "hl": lang, "gl": country}
+        html = yield HttpRequest(
+            "GET", "/store/apps/details", {"id": app_id, "hl": lang, "gl": country}
         )
         return self._parse_app_details(html, app_id)
+
+    def app(self, app_id: str, lang: str = None, country: str = None) -> AppDetails:
+        return self._run(self._app(app_id, lang, country))
 
     async def aapp(
         self, app_id: str, lang: str = None, country: str = None
     ) -> AppDetails:
-        if not app_id:
-            raise ValueError("app_id cannot be empty")
-        html = await self._requester.aget(
-            "/store/apps/details", params={"id": app_id, "hl": lang, "gl": country}
-        )
-        return self._parse_app_details(html, app_id)
+        return await self._arun(self._app(app_id, lang, country))
+
+    def _search(
+        self, term: str, num: int, price: str, lang: Optional[str], country: Optional[str]
+    ) -> Operation[List[AppOverview]]:
+        price_map = {"free": 1, "paid": 2, "all": 0}
+        p_val = price_map.get(price, 0)
+        params = {"q": term, "c": "apps", "price": p_val, "hl": lang, "gl": country}
+        html = yield HttpRequest("GET", "/store/search", params)
+        return self._parse_search_results(html, num)
 
     def search(
         self,
@@ -361,11 +415,7 @@ class GooglePlayClient:
         country: str = None,
     ) -> List[AppOverview]:
         """Search apps. Play returns a single page, so `num` above ~30 gains nothing."""
-        price_map = {"free": 1, "paid": 2, "all": 0}
-        p_val = price_map.get(price, 0)
-        params = {"q": term, "c": "apps", "price": p_val, "hl": lang, "gl": country}
-        html = self._requester.get("/store/search", params=params)
-        return self._parse_search_results(html, num)
+        return self._run(self._search(term, num, price, lang, country))
 
     async def asearch(
         self,
@@ -375,11 +425,28 @@ class GooglePlayClient:
         lang: str = None,
         country: str = None,
     ) -> List[AppOverview]:
-        price_map = {"free": 1, "paid": 2, "all": 0}
-        p_val = price_map.get(price, 0)
-        params = {"q": term, "c": "apps", "price": p_val, "hl": lang, "gl": country}
-        html = await self._requester.aget("/store/search", params=params)
-        return self._parse_search_results(html, num)
+        return await self._arun(self._search(term, num, price, lang, country))
+
+    def _list(
+        self,
+        collection: Union[Collection, str],
+        category: Union[Category, str],
+        age: Union[Age, str, None],
+        num: int,
+        lang: Optional[str],
+        country: Optional[str],
+    ) -> Operation[List[AppOverview]]:
+        payload = LIST_PAYLOAD_TEMPLATE.format(
+            num=num, collection=collection, category=category
+        )
+        response_text = yield HttpRequest(
+            "POST",
+            RPC_PATH,
+            self._build_list_params(age, lang, country),
+            payload,
+            {"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+        )
+        return self._parse_list_results(response_text)
 
     def list(
         self,
@@ -390,17 +457,7 @@ class GooglePlayClient:
         lang: str = None,
         country: str = None,
     ) -> List[AppOverview]:
-        payload = LIST_PAYLOAD_TEMPLATE.format(
-            num=num, collection=collection, category=category
-        )
-        params = self._build_list_params(age, lang, country)
-        response_text = self._requester.post(
-            "/_/PlayStoreUi/data/batchexecute",
-            params=params,
-            data=payload,
-            headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
-        )
-        return self._parse_list_results(response_text)
+        return self._run(self._list(collection, category, age, num, lang, country))
 
     async def alist(
         self,
@@ -411,17 +468,9 @@ class GooglePlayClient:
         lang: str = None,
         country: str = None,
     ) -> List[AppOverview]:
-        payload = LIST_PAYLOAD_TEMPLATE.format(
-            num=num, collection=collection, category=category
+        return await self._arun(
+            self._list(collection, category, age, num, lang, country)
         )
-        params = self._build_list_params(age, lang, country)
-        response_text = await self._requester.apost(
-            "/_/PlayStoreUi/data/batchexecute",
-            params=params,
-            data=payload,
-            headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
-        )
-        return self._parse_list_results(response_text)
 
     def _build_list_params(
         self, age: Union[Age, str], lang: str, country: str
@@ -444,6 +493,24 @@ class GooglePlayClient:
             params["age"] = age
         return params
 
+    def _reviews(
+        self,
+        app_id: str,
+        lang: Optional[str],
+        country: Optional[str],
+        sort: Sort,
+        num: int,
+        pagination_token: Optional[str],
+    ) -> Operation[tuple[List[Review], Optional[str]]]:
+        rpc_id = "UsvDTd"
+        req_json = json.dumps(
+            [None, None, [2, int(sort), [num, None, pagination_token], None, []], [app_id, 7]]
+        )
+        form_data = {"f.req": json.dumps([[[rpc_id, req_json, None, "generic"]]])}
+        params = {"rpcids": rpc_id, "hl": lang, "gl": country}
+        response_text = yield HttpRequest("POST", RPC_PATH, params, form_data)
+        return self._parse_reviews(response_text)
+
     def reviews(
         self,
         app_id: str,
@@ -453,13 +520,9 @@ class GooglePlayClient:
         num: int = 100,
         pagination_token: str = None,
     ) -> tuple[List[Review], Optional[str]]:
-        form_data, params = self._build_reviews_request(
-            app_id, lang, country, sort, num, pagination_token
+        return self._run(
+            self._reviews(app_id, lang, country, sort, num, pagination_token)
         )
-        resp_text = self._requester.post(
-            "/_/PlayStoreUi/data/batchexecute", params=params, data=form_data
-        )
-        return self._parse_reviews(resp_text)
 
     async def areviews(
         self,
@@ -470,58 +533,18 @@ class GooglePlayClient:
         num: int = 100,
         pagination_token: str = None,
     ) -> tuple[List[Review], Optional[str]]:
-        form_data, params = self._build_reviews_request(
-            app_id, lang, country, sort, num, pagination_token
+        return await self._arun(
+            self._reviews(app_id, lang, country, sort, num, pagination_token)
         )
-        resp_text = await self._requester.apost(
-            "/_/PlayStoreUi/data/batchexecute", params=params, data=form_data
-        )
-        return self._parse_reviews(resp_text)
 
-    def _build_reviews_request(
-        self,
-        app_id: str,
-        lang: str,
-        country: str,
-        sort: Sort,
-        num: int,
-        pagination_token: str,
-    ) -> tuple[Dict[str, str], Dict[str, str]]:
-        rpc_id = "UsvDTd"
-        req_json = json.dumps(
-            [None, None, [2, int(sort), [num, None, pagination_token], None, []], [app_id, 7]]
-        )
-        form_data = {"f.req": json.dumps([[[rpc_id, req_json, None, "generic"]]])}
-        params = {"rpcids": rpc_id, "hl": lang, "gl": country}
-        return form_data, params
-
-    def suggest(self, term: str, lang: str = None, country: str = None) -> List[str]:
+    def _suggest(
+        self, term: str, lang: Optional[str], country: Optional[str]
+    ) -> Operation[List[str]]:
         if not term:
             raise ValueError("Term cannot be empty")
-        form_data, params = self._build_suggest_request(term, lang, country)
-        response_text = self._requester.post(
-            "/_/PlayStoreUi/data/batchexecute", params=params, data=form_data
-        )
-        return self._parse_suggestions(response_text)
-
-    async def asuggest(
-        self, term: str, lang: str = None, country: str = None
-    ) -> List[str]:
-        if not term:
-            raise ValueError("Term cannot be empty")
-        form_data, params = self._build_suggest_request(term, lang, country)
-        response_text = await self._requester.apost(
-            "/_/PlayStoreUi/data/batchexecute", params=params, data=form_data
-        )
-        return self._parse_suggestions(response_text)
-
-    def _build_suggest_request(
-        self, term: str, lang: str, country: str
-    ) -> tuple[Dict[str, str], Dict[str, str]]:
         rpc_id = "IJ4APc"
         inner_json = json.dumps([[None, [term], [10], [2], 4]])
-        outer_json = json.dumps([[[rpc_id, inner_json, None, "generic"]]])
-        form_data = {"f.req": outer_json}
+        form_data = {"f.req": json.dumps([[[rpc_id, inner_json, None, "generic"]]])}
         params = {
             "rpcids": rpc_id,
             "hl": lang,
@@ -533,4 +556,13 @@ class GooglePlayClient:
             "soc-device": "1",
             "rt": "c",
         }
-        return form_data, params
+        response_text = yield HttpRequest("POST", RPC_PATH, params, form_data)
+        return self._parse_suggestions(response_text)
+
+    def suggest(self, term: str, lang: str = None, country: str = None) -> List[str]:
+        return self._run(self._suggest(term, lang, country))
+
+    async def asuggest(
+        self, term: str, lang: str = None, country: str = None
+    ) -> List[str]:
+        return await self._arun(self._suggest(term, lang, country))

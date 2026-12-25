@@ -97,7 +97,7 @@ def fetch_reviews(
         check_text("keyword", keyword)
         # For any other country Google sends an empty list, which would look like a
         # search without matches.
-        if str(locale["gl"]).lower() != "us":
+        if locale["gl"].lower() != "us":
             raise ValueError("keyword works only with the country us; lang selects the reviews")
     if device_codename is not None:
         check_text("device_codename", device_codename)

@@ -19,7 +19,7 @@ def test_a_request_has_the_headers_of_a_browser(play):
     assert send(play.answer("answer"), HttpRequest("GET", "/path", {"q": "a b&c"})) == "answer"
     (sent,) = play.requests
     assert (sent.method, sent.path, sent.body) == ("GET", "/path", b"")
-    assert sent.params == {"q": "a b&c", "hl": "en", "gl": "us"}
+    assert sent.params == {"q": "a b&c"}
     assert sent.headers["Origin"] == "https://play.google.com"
     assert sent.headers["User-Agent"].startswith("Mozilla/5.0 ")
 
@@ -31,23 +31,13 @@ def test_a_form_is_encoded(play):
     assert sent.headers["Content-Type"] == "application/x-www-form-urlencoded;charset=UTF-8"
 
 
-@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_the_language_and_the_country_of_the_client_fill_gaps(use_async):
     play = FakePlay(use_async, lang="pt", country="br").answer("", "", "")
-    send(play, HttpRequest("GET", "/path", {}))
-    send(play, HttpRequest("GET", "/path", {"hl": "fr"}))
-    send(play, HttpRequest("GET", "/path", {}, localized=False))
+    for options in [{}, {"lang": "fr"}, {"lang": "fr", "country": "ca"}]:
+        run(play, _localized(play, {"lang": None, "country": None, **options}))
     assert [sent.params for sent in play.requests] == [
-        {"hl": "pt", "gl": "br"}, {"hl": "fr", "gl": "br"}, {},
-    ]
-
-
-def test_a_method_passes_its_language_and_country_on(play):
-    play.answer("", "")
-    for options in [{"lang": "fr", "country": "ca"}, {"lang": None, "country": None}]:
-        run(play, _localized(play, options))
-    assert [sent.params for sent in play.requests] == [
-        {"hl": "fr", "gl": "ca"}, {"hl": "en", "gl": "us"},
+        {"hl": "pt", "gl": "br"}, {"hl": "fr", "gl": "br"}, {"hl": "fr", "gl": "ca"},
     ]
 
 

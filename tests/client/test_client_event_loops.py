@@ -5,6 +5,7 @@ import gc
 import threading
 import weakref
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 
 import httpx
 import pytest
@@ -113,8 +114,9 @@ def test_aclose_also_closes_the_connections_of_other_event_loops(client, local_p
 def test_a_wait_for_a_free_connection_is_no_timeout(local_play, monkeypatch, use_async):
     # The same relation as in the real limits. With more connections than it may keep, httpx
     # opens a new one for each waiting request, and only then the whole wait counts.
-    monkeypatch.setattr(httpx._config.DEFAULT_LIMITS, "max_connections", 4)
-    monkeypatch.setattr(httpx._config.DEFAULT_LIMITS, "max_keepalive_connections", 1)
+    limits = httpx.Limits(max_connections=4, max_keepalive_connections=1)
+    monkeypatch.setattr(httpx, "Client", partial(httpx.Client, limits=limits))
+    monkeypatch.setattr(httpx, "AsyncClient", partial(httpx.AsyncClient, limits=limits))
     local_play.delay = 0.08
     client = GooglePlayClient(verify_ssl=False, timeout=0.4)
     # The last requests wait at least 0.48 s for a connection.

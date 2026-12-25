@@ -57,12 +57,12 @@ class GooglePlayClient:
           first, which does not count.
         - `retries` is how often a request is repeated after a timeout, a lost connection or
           the HTTP status 500, 502 or 504. The pause before it is random and grows from at
-          most one second to 30. A request that Google blocks is never repeated.
+          most one second to 30. A request that Google blocks is never repeated, and one
+          with an invalid certificate neither.
         """
         self._lang = check_text("lang", lang)
         self._country = check_text("country", country)
         self._requester = Requester(
-            self._locale(None, None),
             proxies=proxies,
             throttle=throttle_requests_per_second,
             verify_ssl=verify_ssl,
@@ -349,6 +349,10 @@ class GooglePlayClient:
     def suggest(
         self, term: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[str]:
+        """Fetches the searches that Google Play suggests for the start of a term.
+
+        The result is empty when it has none.
+        """
         return self._run(suggest_terms(term, self._locale(lang, country)))
 
     async def asuggest(

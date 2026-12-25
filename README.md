@@ -492,9 +492,9 @@ except GooglePlayError as e:
 - Locale/country: set defaults via `GooglePlayClient(country=..., lang=...)` and override per call
 - Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls of a client share one limit, and each client has its own. In the thread of a running event loop use the `a*` methods: a synchronous call there waits for its turn behind all other calls and blocks the loop
 - Timeout: `timeout` is the longest wait in seconds for a connection, and for each part of an answer. When it ends, the call raises `NetworkError`. Parallel calls that wait for a free connection have no limit
-- Retries: `retries` is how often a request is sent again after a timeout, a lost connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request that Google blocks is never repeated
+- Retries: `retries` is how often a request is sent again after a timeout, a lost connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request that Google blocks is never repeated, and one with an invalid certificate neither
 - Proxies: `proxies` has the address of a proxy under `https` or `all`, for example `{"https": "http://user:password@host:port"}`. An entry for `http` is allowed, but alone it is an error, because Google Play uses only `https`. Any other key raises `ValueError`, so that no request goes out without the proxy by mistake. SOCKS needs `pip install "httpx[socks]"`
-- Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored
+- Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored. The synchronous methods read them when the client is created, and the asynchronous ones at their first request in each event loop, so keep them set
 - SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy given in `proxies`. `SSL_CERT_FILE` and `SSL_CERT_DIR` name your own certificates
 
 

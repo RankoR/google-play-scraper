@@ -49,7 +49,7 @@ def fetch_sitemap(file: str) -> Operation[List[SitemapEntry]]:
 
 
 def file_request(path: str) -> HttpRequest:
-    return HttpRequest("GET", path, {}, localized=False)
+    return HttpRequest("GET", path, {})
 
 
 def parse_robots(robots: str) -> List[str]:

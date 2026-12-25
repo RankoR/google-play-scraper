@@ -28,7 +28,7 @@ def test_an_operation_gets_each_body_and_returns_its_result(play):
     play.answer("first", "second")
     assert run(play, operation()) == ["first", "second"]
     assert [(r.method, r.path) for r in play.requests] == [("GET", "/one"), ("POST", "/two")]
-    assert play.requests[1].params == {"x": "1", "hl": "en", "gl": "us"}
+    assert play.requests[1].params == {"x": "1"}
     assert play.requests[1].body == b"form=value"
 
 

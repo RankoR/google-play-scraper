@@ -51,7 +51,7 @@ def test_the_options_of_the_client_are_named():
     assert keyword_only(GooglePlayClient.__init__) == names - {"self"}
 
 
-@pytest.mark.parametrize("name", [name for name in SYNC if name != "suggest"])
+@pytest.mark.parametrize("name", SYNC)
 def test_every_method_is_documented(name):
     assert METHODS[name].__doc__
 

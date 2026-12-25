@@ -2,6 +2,7 @@ import asyncio
 import gzip
 import io
 import random
+import ssl
 import threading
 import time
 import zlib
@@ -11,7 +12,7 @@ from typing import Any, Dict, Optional, Tuple
 import httpx
 
 from .arguments import is_whole
-from .operation import HttpRequest, Locale
+from .operation import HttpRequest
 from .proxies import read_proxies
 from .throttle import Throttle
 from ..exceptions import HttpStatusError, NetworkError, ParsingError, QuotaExceeded
@@ -63,6 +64,14 @@ def is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _is_certificate_error(error: BaseException) -> bool:
+    """Tells whether a connection failed because of a certificate, which does not pass."""
+    cause: Optional[BaseException] = error
+    while cause is not None and not isinstance(cause, ssl.SSLCertVerificationError):
+        cause = cause.__cause__ or cause.__context__
+    return cause is not None
+
+
 async def _close_with_loop(session: httpx.AsyncClient) -> AsyncGenerator[None, None]:
     """Closes a session at the end of its event loop.
 
@@ -81,7 +90,6 @@ class Requester:
 
     def __init__(
         self,
-        locale: Locale,
         *,
         proxies: Optional[Mapping[str, str]],
         throttle: Optional[float],
@@ -99,7 +107,6 @@ class Requester:
             raise ValueError("timeout must be a positive number of seconds, at most a day")
         if not (is_whole(retries) and retries >= 0):
             raise ValueError("retries must be 0 or a positive whole number")
-        self._locale = locale
         self._retries = retries
         self._throttle = Throttle(throttle)
         proxy = read_proxies(proxies)
@@ -195,9 +202,10 @@ class Requester:
 
     def _pause_after(self, error: Exception, attempt: int) -> float:
         """Returns the time until the next attempt, or raises the error of the last one."""
-        passing = isinstance(error, PASSING_ERRORS) or (
-            isinstance(error, HttpStatusError) and error.status_code in PASSING_STATUS
-        )
+        if isinstance(error, HttpStatusError):
+            passing = error.status_code in PASSING_STATUS
+        else:
+            passing = isinstance(error, PASSING_ERRORS) and not _is_certificate_error(error)
         if passing and attempt < self._retries:
             longest = min(RETRY_PAUSE * 2 ** min(attempt, 10), MAX_RETRY_PAUSE)
             return longest * random.uniform(0.5, 1)
@@ -208,14 +216,10 @@ class Requester:
         raise NetworkError(f"Network error: {text}") from error
 
     def _arguments(self, request: HttpRequest) -> Dict[str, Any]:
-        params = dict(request.params)
-        if request.localized:
-            for name, value in self._locale.items():
-                params.setdefault(name, value)
         return {
             "method": request.method,
             "url": f"{self.BASE_URL}{request.path}",
-            "params": params,
+            "params": request.params,
             "data": request.data,
             "headers": self._headers,
         }

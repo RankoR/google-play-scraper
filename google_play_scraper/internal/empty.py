@@ -27,8 +27,8 @@ def has_only_sections(answer: Any, page: int, token: Optional[str] = None) -> bo
     others = [value for number, value in fields(answer) if number != page + 1]
     return (
         dict(fields(rest[4])) == ({2: token} if token else {})
-        # The website sends numbers.
-        and rest[5] in (False, True, 0, 1)
+        # The website sends a number, and the calls `true` or `false`, which are equal to it.
+        and rest[5] in (0, 1)
         and all(_is_tracking(value) for value in [rest[6], *others])
     )
 

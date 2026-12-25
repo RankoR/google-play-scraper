@@ -35,7 +35,7 @@ class Requester:
             "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         }
 
-    def _merge_locale_params(self, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    def merge_locale_params(self, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         merged = {} if params is None else params.copy()
 
         # Client methods pass `hl`/`gl` through even when the caller does not override
@@ -77,7 +77,7 @@ class Requester:
         if headers:
             final_headers.update(headers)
 
-        params = self._merge_locale_params(params)
+        params = self.merge_locale_params(params)
 
         try:
             response = self._session.request(
@@ -118,7 +118,7 @@ class Requester:
         if headers:
             final_headers.update(headers)
 
-        params = self._merge_locale_params(params)
+        params = self.merge_locale_params(params)
 
         try:
             response = await self._async_session.request(

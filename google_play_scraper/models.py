@@ -65,9 +65,9 @@ class AppOverview(BaseModel):
 
 class AppDetails(AppOverview):
     """Detailed app information."""
-    description: str = ""
-    description_html: str = ""
-    installs: str = "0"
+    description: Optional[str] = None
+    description_html: Optional[str] = None
+    installs: Optional[str] = None
     min_installs: CoercedInt = 0
     max_installs: CoercedInt = 0
     ratings: CoercedInt = 0
@@ -77,7 +77,7 @@ class AppDetails(AppOverview):
     price: CoercedFloat = 0.0
     available: CoercedBool = True
     offers_iap: CoercedBool = False
-    android_version: Optional[str] = "VARY"
+    android_version: Optional[str] = None
     developer_email: Optional[str] = None
     developer_website: Optional[HttpUrl] = None
     developer_address: Optional[str] = None

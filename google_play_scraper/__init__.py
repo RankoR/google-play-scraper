@@ -1,10 +1,15 @@
+import logging
+
 from .client import GooglePlayClient
 from .constants import Category, Collection, Sort, Age
-from .exceptions import GooglePlayError, AppNotFound
+from .exceptions import GooglePlayError, AppNotFound, ParsingError, QuotaExceeded
 from .models import AppDetails, AppOverview, Review
 
 # Library version (single-source versioning for packaging)
 __version__ = "0.1.9"
+
+# Without a handler of the application, skipped entries stay silent.
+logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "GooglePlayClient",
@@ -14,6 +19,8 @@ __all__ = [
     "Age",
     "GooglePlayError",
     "AppNotFound",
+    "ParsingError",
+    "QuotaExceeded",
     "AppDetails",
     "AppOverview",
     "Review",

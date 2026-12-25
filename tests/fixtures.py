@@ -1,39 +1,157 @@
-"""Payload fixtures shaped like the real Google Play responses.
+"""Answers shaped like those of Google Play, with invented content."""
 
-Search results and list clusters share one app-entry layout, so both suites build
-entries from here. Keep the indices in sync with `client.OVERVIEW_SPECS`.
-"""
+import json
 
 
-def make_app_entry(
-    app_id: str | None,
-    title: str,
-    price_micros: int = 0,
-    price_text: str = "",
-    currency: str = "USD",
-):
-    """Build one app entry as Play sends it: a single-element list wrapping the data."""
-    inner = [None] * 15
-    if app_id is not None:
-        inner[0] = [app_id, 7]
-    inner[1] = [None, None, None, [None, None, "https://img.test/icon.png"]]
-    inner[3] = title
-    inner[4] = ["4.5", 4.5]
-    inner[8] = [None, [[price_micros, currency, price_text]]]
-    inner[13] = [None, f"{title} summary"]
-    inner[14] = f"{title} Dev"
-    return [inner]
+def put(root, path, value):
+    """Sets a value at a path of indexes and fills the gaps with `None`."""
+    *parents, last = path
+    for key in parents:
+        root.extend([None] * (key + 1 - len(root)))
+        if root[key] is None:
+            root[key] = []
+        root = root[key]
+    root.extend([None] * (last + 1 - len(root)))
+    root[last] = value
 
 
-def make_search_page(entries, depth_index: int = 0):
-    """Wrap entries the way a parsed search page nests them.
+def image(url):
+    return [None, 2, [1080, 1920], [None, None, url]]
 
-    Play puts the cluster at ds:4[0][1][0][22][0] for some queries and at
-    ds:4[0][1][1][22][0] for others, so `depth_index` exercises both.
-    """
-    cluster_holder = [None] * 23
-    cluster_holder[22] = [entries]
 
-    branches = [None] * (depth_index + 1)
-    branches[depth_index] = cluster_holder
-    return {"ds:4": [[None, branches]]}
+def app_record():
+    """The complete record of an application."""
+    root = []
+    for path, value in [
+        ([0, 0], "Example App"),
+        ([72, 0, 1], "Line one<br>Line two"),
+        ([73, 0, 1], "Example summary"),
+        ([13], ["1,000+", 1000, 5000]),
+        ([51, 0], ["4.5", 4.5]),
+        ([51, 1], [None, ["1", 1], ["2", 2], ["3", 3], ["4", 4], ["5", 5]]),
+        ([51, 2, 1], 1234),
+        ([51, 3, 1], 321),
+        ([57, 0, 0, 0, 0, 1, 0], [1_990_000, "USD", "$1.99"]),
+        ([18, 0], 2),
+        ([19, 0], "$0.99 - $9.99 per item"),
+        ([140, 1], [[[36]], [[[24, "7.0"]]]]),
+        ([140, 0, 0, 0], "1.0.0"),
+        ([68, 0], "Example Developer"),
+        ([68, 1, 4, 2], "/store/apps/developer?id=Example+Developer"),
+        ([69, 1, 0], "developer@example.test"),
+        ([69, 0, 5, 2], "https://example.test/"),
+        ([69, 2, 0], "Example address"),
+        ([99, 0, 5, 2], "https://example.test/privacy"),
+        ([79, 0, 0, 0], "Tools"),
+        ([79, 0, 0, 2], "TOOLS"),
+        ([95, 0], image("https://example.test/icon.png")),
+        ([96, 0], image("https://example.test/header.png")),
+        ([78, 0], [image("https://example.test/shot.png")]),
+        ([100, 0, 0, 3, 2], "https://example.test/video.mp4"),
+        ([9, 0], "Everyone"),
+        ([10, 0], "January 1, 2020"),
+        ([145, 0, 1, 0], 1_600_000_000),
+        ([144, 1, 1], "Example changes"),
+    ]:
+        put(root, path, value)
+    return root
+
+
+def html_data(**data):
+    """A page of the website that embeds answers, such as `ds4=[...]`."""
+    scripts = "".join(
+        f"<script>AF_initDataCallback({{key: 'ds:{name[2:]}', hash: 'x', "
+        f"data:{json.dumps(value)}, sideChannel: {{}}}});</script>"
+        for name, value in data.items()
+    )
+    return f"<html>{scripts}</html>"
+
+
+def app_html(record):
+    return html_data(ds5=[None, [None, None, record]])
+
+
+def card(app_id, title="Example App", description="Example description"):
+    """The short form of an application, used in lists."""
+    root = []
+    for path, value in [
+        ([0], [app_id, 7]),
+        ([1], image("https://example.test/icon.png")),
+        ([3], title),
+        ([4], ["4.2", 4.2]),
+        ([8, 1, 0], [0, "USD", ""]),
+        ([13, 1], description),
+        ([14], "Example Developer"),
+    ]:
+        put(root, path, value)
+    return root
+
+
+def search_section(cards, token=None):
+    section = []
+    put(section, [22, 0], [[entry] for entry in cards])
+    if token:
+        put(section, [22, 1, 3, 1], token)
+    return section
+
+
+def featured_section(record, app_id="com.example.featured", link_id=None):
+    """A search section with one application above the ordinary results."""
+    section = []
+    put(section, [23, 16, 2], record)
+    if app_id:
+        put(section, [23, 16, 3], {"12": [[app_id, 7]]})
+    if link_id:
+        put(section, [23, 17, 0, 0, 4, 2], f"/store/apps/details?id={link_id}&hl=en")
+    return section
+
+
+def notice_section(text="No results for example"):
+    section = []
+    put(section, [25], [[[None, text], None, 1]])
+    return section
+
+
+def search_html(*sections):
+    return html_data(ds4=[[None, list(sections)], ["TRACKING"]])
+
+
+def rpc(rpc_id, answer):
+    return json.dumps([["wrb.fr", rpc_id, json.dumps(answer), None, None, None, "generic"]])
+
+
+# An answer without any entries has this form in place of its sections.
+EMPTY_PAGE = [None, None, None, [], False, ["TRACKING"]]
+
+
+def chart_rpc(cards):
+    answer = []
+    put(answer, [0, 1, 0, 28, 0], [[entry] for entry in cards])
+    return rpc("vyAe2", answer)
+
+
+def review_row(review_id="review-1", **changes):
+    row = []
+    for path, value in [
+        ([0], review_id),
+        ([1, 0], "Example User"),
+        ([1, 1], image("https://example.test/user.png")),
+        ([2], 5),
+        ([4], "Example review"),
+        ([5], [1_600_000_000, 0]),
+        ([6], 7),
+        ([7], ["Example Developer", "Example reply", [1_600_000_001, 0]]),
+        ([10], "1.0.0"),
+    ]:
+        put(row, path, value)
+    for index, value in changes.items():
+        put(row, [int(index[1:])], value)
+    return row
+
+
+def reviews_rpc(*rows, token="NEXT_REVIEWS"):
+    return rpc("UsvDTd", [list(rows), [None, token]])
+
+
+def suggestions_rpc(*terms):
+    return rpc("IJ4APc", [[[[term] for term in terms]]])

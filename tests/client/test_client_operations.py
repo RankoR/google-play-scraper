@@ -75,4 +75,4 @@ def test_every_method_has_an_asynchronous_twin_with_the_same_parameters():
 
 def test_the_network_is_blocked_in_tests():
     with pytest.raises(AssertionError, match="forbidden in tests"):
-        GooglePlayClient().suggest("term")
+        GooglePlayClient(verify_ssl=False).suggest("term")

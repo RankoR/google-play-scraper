@@ -8,11 +8,17 @@ Operations never touch the network. `GooglePlayClient` drives them and does the
 transfer, so paging and fallbacks behave the same in both clients.
 """
 
+import json
 from collections.abc import Generator
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, TypeVar
 
 T = TypeVar("T")
+
+RPC_PATH = "/_/PlayStoreUi/data/batchexecute"
+
+# The parameters `hl` and `gl` of a request.
+Locale = Dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -25,3 +31,15 @@ class HttpRequest:
 
 
 Operation = Generator[HttpRequest, str, T]
+
+
+def rpc_request(
+    rpc_id: str, arguments: Any, locale: Locale, params: Optional[Dict[str, str]] = None
+) -> HttpRequest:
+    call = [rpc_id, json.dumps(arguments), None, "generic"]
+    return HttpRequest(
+        "POST",
+        RPC_PATH,
+        {"rpcids": rpc_id, **locale, **(params or {})},
+        {"f.req": json.dumps([[call]])},
+    )

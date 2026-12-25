@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.2.0 (unreleased)
+
+- Descriptions, summaries and release notes are plain text: entities are decoded and markup is
+  removed. `description_html` keeps the original. **Breaking** if you decoded them yourself.
+- When Google Play sends a localized description, `description` holds it.
+- An answer in an unknown format raises `ParsingError`. It was an empty list, or `AppNotFound` for
+  application details. **Breaking**
+- A missing or invalid optional value no longer fails the whole application or review page. Details
+  of applications in pre-registration raised a `ValidationError` of pydantic. `installs` and
+  `description` are `None` when Google sends none.
+- `developer_id` is URL-decoded, and `developer_address` falls back to the address of the legal
+  entity.
+- `ParsingError` and `QuotaExceeded` can be imported from `google_play_scraper`.
+- Entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.

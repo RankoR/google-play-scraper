@@ -46,7 +46,8 @@ class FakePlay:
         self.requests: list[SentRequest] = []
         self._answers: list[Any] = []
         self._responder = None
-        self.client = GooglePlayClient(**client_options)
+        # Loading the certificates takes longer than a whole test and is not needed here.
+        self.client = GooglePlayClient(**{"verify_ssl": False, **client_options})
         transport = httpx.MockTransport(self._handle)
         self.client._requester._session = httpx.Client(transport=transport)
         self.client._requester._async_session = httpx.AsyncClient(transport=transport)

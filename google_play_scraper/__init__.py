@@ -6,7 +6,7 @@ from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
     RpcError,
 )
-from .models import AppDetails, AppOverview, Review
+from .models import AppDetails, AppOverview, DescriptionTranslation, Review
 
 # Library version (single-source versioning for packaging)
 __version__ = "0.1.9"
@@ -30,6 +30,7 @@ __all__ = [
     "RpcError",
     "AppDetails",
     "AppOverview",
+    "DescriptionTranslation",
     "Review",
     "__version__",
 ]

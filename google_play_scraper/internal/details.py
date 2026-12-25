@@ -10,7 +10,7 @@ from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
 from ..constants import Availability
 from ..exceptions import AppNotFound, HttpStatusError, ParsingError
-from ..models import AppDetails
+from ..models import AppDetails, DescriptionTranslation
 
 
 def read_histogram(data: Any) -> dict[str, int]:
@@ -86,9 +86,22 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
     return AppDetails(
         app_id=app_id,
         available=availability and availability == Availability.AVAILABLE,
+        description_translation=read_translation(record),
         screenshots=read_screenshots(at(record, 78, 0)),
         offers_iap=offers_iap(at(record, 19)),
         **fields,
+    )
+
+
+def read_translation(record: Any) -> Optional[DescriptionTranslation]:
+    if nonempty(at(record, 12, 0, 0, 1)) is None:
+        return None
+    original = text(at(record, 72, 0, 1))
+    return DescriptionTranslation(
+        source_language=nonempty(at(record, 12, 1)),
+        target_language=nonempty(at(record, 12, 2)),
+        original_description=plain_text(original),
+        original_description_html=original,
     )
 
 

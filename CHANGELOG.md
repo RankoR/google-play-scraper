@@ -6,7 +6,8 @@
   removed. `description_html` keeps the original. **Breaking** if you decoded them yourself.
 - The results of `search()` and `list()` have the full description in `description` and
   `description_html`. It was in `summary`, which is `None` there now. **Breaking**
-- When Google Play sends a localized description, `description` holds it.
+- When Google Play sends its machine translation of a description, `description` holds it. The new
+  `description_translation` marks this, with both languages and the original text.
 - An answer in an unknown format raises `ParsingError`. It was an empty list, or `AppNotFound` for
   application details. **Breaking**
 - `search()` returns up to about 250 results. It stopped at about 30, whatever `num` was. An empty

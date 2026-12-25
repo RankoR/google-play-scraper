@@ -70,8 +70,24 @@ class AppOverview(BaseModel):
     description_html: Optional[str] = None
 
 
+class DescriptionTranslation(BaseModel):
+    """Origin of a description that Google translated by machine.
+
+    Google detects the original language itself and can be wrong: the original may
+    already be in the requested language and equal the translation. The language
+    names are in the requested language, for example `German (Germany)`.
+    """
+    source_language: Optional[str] = None
+    target_language: Optional[str] = None
+    original_description: Optional[str] = None
+    original_description_html: Optional[str] = None
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
+    # Set when `description` is a machine translation. Google may translate `summary`
+    # in the same way, without a mark.
+    description_translation: Optional[DescriptionTranslation] = None
     installs: Optional[str] = None
     min_installs: CoercedInt = 0
     max_installs: CoercedInt = 0

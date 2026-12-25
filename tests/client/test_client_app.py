@@ -103,6 +103,29 @@ def test_text_fields_are_plain_and_prefer_the_localized_description(play):
     assert app.recent_changes == "What's new\r\nFixes"
 
 
+def test_a_machine_translation_is_marked_and_keeps_the_original(play):
+    translation = [[[None, "Translated"]], "German (Germany)", "English (United States)"]
+    app = app_with(play, ([12], translation))
+    assert app.description == "Translated"
+    origin = app.description_translation
+    assert origin.source_language == "German (Germany)"
+    assert origin.target_language == "English (United States)"
+    assert origin.original_description == "Line one\r\nLine two"
+    assert origin.original_description_html == "Line one<br>Line two"
+
+
+@pytest.mark.parametrize("slot", [None, [], [[[None, " "]], "German", "English"]])
+def test_a_description_by_the_developer_has_no_translation(play, slot):
+    app = app_with(play, ([12], slot))
+    assert app.description == "Line one\r\nLine two"
+    assert app.description_translation is None
+
+
+def test_a_translation_without_details_is_still_marked(play):
+    origin = app_with(play, ([12, 0, 0, 1], "Translated"), ([72], None)).description_translation
+    assert set(origin.model_dump().values()) == {None}
+
+
 @pytest.mark.parametrize(
     "slot, expected",
     [

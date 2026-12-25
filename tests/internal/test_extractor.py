@@ -104,6 +104,36 @@ def test_plain_text_decodes_entities_and_keeps_line_breaks():
     assert plain_text("Plain text, 1 < 2 and <3") == "Plain text, 1 < 2 and <3"
 
 
+@pytest.mark.parametrize(
+    "markup, expected",
+    [
+        ("<p>One</p><p>Two</p>", "One\r\nTwo"),
+        ("<div>One<div>Two</div></div>Three", "One\r\nTwo\r\nThree"),
+        ("One<br><h1>Title</h1><b>Two</b> three", "One\r\nTitle\r\nTwo three"),
+        ("List:<ul><li>One</li><li>Two</li></ul>End", "List:\r\nOne\r\nTwo\r\nEnd"),
+        ("One<hr>Two<P>Three &amp; four", "One\r\nTwo\r\nThree & four"),
+        ("<p>One</p> <p>Two</p>", "One \r\nTwo"),
+    ],
+)
+def test_a_block_starts_on_a_new_line(markup, expected):
+    assert plain_text(markup) == expected
+
+
+@pytest.mark.parametrize(
+    "markup, expected",
+    [
+        ("<h3><b>Title</b></h3><br><br><p>One</p>", "Title\r\n\r\nOne"),
+        ("<h3>Title</h3> <br>One", "Title \r\nOne"),
+        ("<ul><br>  <li>One</li><br>  <li>Two</li><br></ul>", "\r\n  One\r\n  Two\r\n"),
+        ("<p>One</p>\n<p>Two</p>\nThree", "One\nTwo\nThree"),
+        ("<div><p></p><p>One</p></div><hr>", "One"),
+        ("One <b>two</b><i>three</i><span>four</span>", "One twothreefour"),
+    ],
+)
+def test_a_block_adds_no_line_break_to_an_existing_one(markup, expected):
+    assert plain_text(markup) == expected
+
+
 def test_an_unusable_first_value_leads_to_the_fallback_path():
     spec = ElementSpec([0], nonempty, fallback_path=[1])
     assert spec.extract(["first", "second"]) == "first"

@@ -104,21 +104,50 @@ def timestamp(value: Any) -> Optional[datetime]:
         return None
 
 
+# Elements that start on a new line and end with one.
+_BLOCKS = {
+    "blockquote", "center", "dd", "div", "dl", "dt", "h1", "h2", "h3", "h4", "h5", "h6", "hr",
+    "li", "ol", "p", "pre", "table", "tr", "ul",
+}
+
+
 class _TextCollector(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        self._line_has_text = False
+        self._at_block = False
 
     def handle_starttag(self, tag: str, attrs: Any) -> None:
         if tag == "br":
-            self.parts.append("\r\n")
+            self._append("\r\n")
+        elif tag in _BLOCKS:
+            self._at_block = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _BLOCKS:
+            self._at_block = True
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        visible = data.lstrip()
+        if visible and self._at_block:
+            has_own_break = "\n" in data[:-len(visible)]
+            if self._line_has_text and not has_own_break:
+                self._append("\r\n")
+            self._at_block = False
+        self._append(data)
+
+    def _append(self, part: str) -> None:
+        self.parts.append(part)
+        _, line_break, line = part.rpartition("\n")
+        self._line_has_text = bool(line.strip()) or (self._line_has_text and not line_break)
 
 
 def plain_text(value: Any) -> Optional[str]:
-    """Removes the markup of a text, decodes its entities, and keeps line breaks."""
+    """Removes the markup of a text, decodes its entities, and keeps line breaks.
+
+    A block such as a paragraph is on lines of its own, without empty lines around it.
+    """
     if not isinstance(value, str):
         return None
     collector = _TextCollector()

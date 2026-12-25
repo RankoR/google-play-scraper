@@ -269,6 +269,26 @@ def similar_rpc(*clusters):
     return rpc("ag2B9c", [None, [None, list(clusters), None, ["TRACKING"]]])
 
 
+def developer_apps_rpc(*app_ids, token=None):
+    return rpc("MRTdke", [[None, [cluster(*app_ids, link="", token=token)]]])
+
+
+def developer_record():
+    return [
+        [put([], [5, 2], "https://example.test/")],
+        [image("https://example.test/header.png")],
+        [image("https://example.test/icon.png")],
+        None,
+        ["Example Developer"],
+        [None, [None, "Apps &amp; games<br>for everyone"]],
+    ]
+
+
+def developer_rpc(record):
+    item = ["1000000000000000001", 8]
+    return rpc("Ws7gDc", [None, [{"12": [item], "13": record}]])
+
+
 def rpc(rpc_id, answer):
     return json.dumps([["wrb.fr", rpc_id, json.dumps(answer), None, None, None, "generic"]])
 

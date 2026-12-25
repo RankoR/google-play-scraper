@@ -7,12 +7,13 @@ from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
+from .internal.developers import fetch_developer, fetch_developer_apps
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.request import Requester
 from .internal.reviews import fetch_reviews
 from .internal.search import search_apps
 from .internal.suggestions import suggest_terms
-from .models import AppDetails, AppOverview, Review
+from .models import AppDetails, AppOverview, Developer, Review
 
 T = TypeVar("T")
 
@@ -271,3 +272,38 @@ class GooglePlayClient:
         return await self._arun(
             fetch_similar(app_id, cluster, num, self._locale(lang, country))
         )
+
+    def developer_apps(
+        self, developer_id: str, num: int = 20, lang: str = None, country: str = None
+    ) -> List[AppOverview]:
+        """Fetches the apps of a developer.
+
+        Every developer has a numeric ID, which is in `developer_id` of the app details.
+        Google lists at most about 150 apps, and only those of the country.
+
+        The result is empty for an unknown ID and for a developer without apps in the
+        country. Google gives the same answer for both.
+        """
+        return self._run(fetch_developer_apps(developer_id, num, self._locale(lang, country)))
+
+    async def adeveloper_apps(
+        self, developer_id: str, num: int = 20, lang: str = None, country: str = None
+    ) -> List[AppOverview]:
+        return await self._arun(
+            fetch_developer_apps(developer_id, num, self._locale(lang, country))
+        )
+
+    def developer(
+        self, developer_id: str, lang: str = None, country: str = None
+    ) -> Optional[Developer]:
+        """Fetches the profile of a developer by the numeric ID.
+
+        Returns `None` when there is no profile. Only developers with a branded page have
+        one, and Google gives the same answer for an unknown ID.
+        """
+        return self._run(fetch_developer(developer_id, self._locale(lang, country)))
+
+    async def adeveloper(
+        self, developer_id: str, lang: str = None, country: str = None
+    ) -> Optional[Developer]:
+        return await self._arun(fetch_developer(developer_id, self._locale(lang, country)))

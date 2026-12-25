@@ -13,6 +13,8 @@
 - New method `apps()` for the details of many applications, 50 with each request.
 - New method `similar()` for the similar applications of an application, or with
   `AppCluster.SAME_DEVELOPER` for others of the same developer.
+- New methods `developer_apps()` for the applications of a developer, and `developer()` for the
+  profile. Both take the numeric ID.
 - `app()` uses the same call as `apps()`. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
 - The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,

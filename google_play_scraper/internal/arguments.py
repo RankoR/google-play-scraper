@@ -19,3 +19,10 @@ def check_text(name: str, value: str) -> str:
     if not value or not value.strip():
         raise ValueError(f"{name} cannot be empty")
     return value
+
+
+def check_developer_id(value: str) -> str:
+    # Google answers the name of a developer with an empty list.
+    if not (value.isascii() and value.isdigit()):
+        raise ValueError(f"developer_id must be the numeric ID of the developer: {value!r}")
+    return value

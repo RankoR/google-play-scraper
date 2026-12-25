@@ -11,8 +11,8 @@ from .exceptions import (
 )
 from .models import (
     AppDetails, AppOverview, ChartRank, ChildrenAudience, DataSafety, DeclaredData,
-    DescriptionTranslation, DeveloperLegalInfo, PcVersion, PermissionGroup, Review, Sale,
-    SigningCertificate, SystemRequirement, Tag, TeacherNote,
+    DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
+    Sale, SigningCertificate, SystemRequirement, Tag, TeacherNote,
 )
 
 # Library version (single-source versioning for packaging)
@@ -47,6 +47,7 @@ __all__ = [
     "DataSafety",
     "DeclaredData",
     "DescriptionTranslation",
+    "Developer",
     "DeveloperLegalInfo",
     "PcVersion",
     "PermissionGroup",

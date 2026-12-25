@@ -287,3 +287,15 @@ class Review(BaseModel):
     reply_text: Optional[str] = None
     version: Optional[str] = None
     thumbs_up: int = 0
+
+
+class Developer(BaseModel):
+    """Profile of a developer who has a branded page on Google Play."""
+    developer_id: str
+    name: str
+    store_url: HttpUrl
+    website: Optional[HttpUrl] = None
+    # Google does not translate it.
+    description: Optional[str] = None
+    icon: Optional[HttpUrl] = None
+    header_image: Optional[HttpUrl] = None

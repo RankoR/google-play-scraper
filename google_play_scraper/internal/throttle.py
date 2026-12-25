@@ -58,7 +58,8 @@ class Throttle:
         """Returns False when the call has to take a new turn.
 
         While something blocks the event loop, for example a synchronous call, the turns of
-        many calls can pass. Only one of these calls starts, or all would start at once.
+        many calls can pass. Of the late calls only one starts in each interval, or all would
+        start at once.
         """
         with self._lock:
             now = time.monotonic()

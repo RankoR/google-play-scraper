@@ -57,8 +57,8 @@ class GooglePlayClient:
           first, which does not count.
         - `retries` is how often a request is repeated after a timeout, a lost connection or
           the HTTP status 500, 502 or 504. The pause before it is random and grows from at
-          most one second to 30. A request that Google blocks is never repeated, and one
-          with an invalid certificate neither.
+          most one second to 30. A request is never repeated when Google blocks it or when a
+          certificate is invalid.
         """
         self._lang = check_text("lang", lang)
         self._country = check_text("country", country)

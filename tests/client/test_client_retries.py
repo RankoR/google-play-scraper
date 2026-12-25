@@ -1,5 +1,6 @@
 """Repeated requests, which a caller has to ask for."""
 
+import ssl
 import time
 
 import httpx
@@ -66,6 +67,14 @@ def test_any_other_failure_is_not_repeated(make_play, answer, error):
     with pytest.raises(error):
         play.suggest("term")
     assert len(play.requests) == 1
+
+
+def test_a_certificate_error_that_the_caller_handles_does_not_count(make_play):
+    play = make_play(retries=1).answer(httpx.ConnectError("lost"), suggestions_rpc("term"))
+    try:
+        raise ssl.SSLCertVerificationError("of another server")
+    except ssl.SSLError:
+        assert play.suggest("term") == ["term"]
 
 
 def test_a_rate_limit_ends_the_repetitions(make_play):

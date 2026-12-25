@@ -64,12 +64,15 @@ def is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _is_certificate_error(error: BaseException) -> bool:
-    """Tells whether a connection failed because of a certificate, which does not pass."""
-    cause: Optional[BaseException] = error
-    while cause is not None and not isinstance(cause, ssl.SSLCertVerificationError):
-        cause = cause.__cause__ or cause.__context__
-    return cause is not None
+def _is_certificate_error(error: Exception) -> bool:
+    """Tells whether a connection failed because of a certificate, which does not pass.
+
+    The rest of the chain is not searched: it can lead to an exception that the caller is
+    handling, which has nothing to do with this request.
+    """
+    # The error of httpcore, which names its reason only as the context.
+    cause = error.__cause__
+    return cause is not None and isinstance(cause.__context__, ssl.SSLCertVerificationError)
 
 
 async def _close_with_loop(session: httpx.AsyncClient) -> AsyncGenerator[None, None]:

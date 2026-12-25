@@ -75,12 +75,13 @@ def test_the_proxy_gets_its_password(suggest, local_play):
     assert local_play.proxy.tunnels == [(TUNNEL, f"Basic {credentials}")]
 
 
-@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_a_request_is_not_repeated_after_a_certificate_error(local_play, use_async):
-    client = GooglePlayClient(retries=2)
+def test_a_request_is_not_repeated_after_a_certificate_error(suggest, local_play):
     with pytest.raises(NetworkError, match="certificate verify failed"):
-        asyncio.run(client.asuggest("term")) if use_async else client.suggest("term")
+        suggest(retries=2)
     assert local_play.direct_connections == 1
+    with pytest.raises(NetworkError, match="certificate verify failed"):
+        suggest(retries=2, proxies={"https": address(local_play.proxy)})
+    assert len(local_play.proxy.tunnels) == 1
 
 
 @pytest.mark.parametrize("through", ["nothing", "a proxy", "a proxy with its own certificate"])

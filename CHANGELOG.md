@@ -1,5 +1,66 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- `lang` and `country` are passed only by name, in all methods. So is everything after `app_id` in
+  `reviews()`, and every option of `GooglePlayClient`. Write `client.app("com.whatsapp", lang="de")`
+  in place of `client.app("com.whatsapp", "de")`.
+- All dates are in UTC and have a time zone. They were in the local time zone of the system,
+  without one. Python does not compare the two kinds: use `datetime.now(timezone.utc)` in place of
+  `datetime.now()`, and `date.astimezone()` where you need the local time. Convert stored dates of
+  older versions before you compare them.
+- `min_installs`, `max_installs`, `ratings`, `reviews` and `histogram` of `AppDetails` are `None`
+  when Google sends no value. They were 0, or a histogram of zeros. Check for `None` before you
+  calculate with them, or write `app.ratings or 0`.
+- `AppDetails.comments` is removed. It was always empty. Remove it from your code, and use
+  `reviews()` for the reviews.
+- `proxies` accepts only the keys `http`, `https` and `all`, and raises `ValueError` for any other.
+  A key such as `HTTPS` was ignored, and the requests went out without the proxy. Correct the key.
+- With `proxies`, the client ignores the proxy variables of the environment. `NO_PROXY` could turn
+  the given proxy off. If you need these variables, set `HTTPS_PROXY` too and leave out `proxies`.
+- `search()` raises `ValueError` for a `price` other than `"all"`, `"free"` and `"paid"`. It
+  searched all prices, for example with `"Free"`. Correct the text.
+- An argument of a wrong type raises `ValueError` before any request, for example `None` or a
+  number in place of an ID, or a number in place of a `Sort`. Some were sent to Google, and others
+  raised `AttributeError`. Check values that can be `None`, such as `developer_id`, before the call.
+- The methods that return lists, and `reviews()`, raise `ParsingError` for more answers in an
+  unknown format. They returned an empty list, and `reviews()` also a token, so that a loop over the
+  pages never ended. Handle `GooglePlayError` in such loops.
+
+### New fields and options
+
+- `timeout` of `GooglePlayClient`: how many seconds to wait for a connection and for data. The
+  default is 30; it was always 5. Pass `timeout=5` to keep that.
+- `retries` of `GooglePlayClient`: how often a request is sent again after a temporary failure. The
+  default is 0.
+- The key `all` of `proxies`, for one proxy for everything.
+- `AppDetails.released_at`: the exact time of the release. `released` has only a text.
+
+### Fixes
+
+- `verify_ssl=False` also works with a proxy.
+- A client can be used with several calls of `asyncio.run()`. The second one raised `RuntimeError`.
+- Many parallel calls wait for a free connection as long as they need. They failed with a
+  `NetworkError` after 5 seconds, although the server answered.
+- `throttle_requests_per_second` is one limit for the synchronous and the asynchronous calls of a
+  client together. They were counted separately.
+- `apps()` keeps all details that have arrived when Google blocks the pages of other apps. It also
+  stops after three pages in a row without data; it read one page for every app. Its errors no
+  longer keep whole pages in memory.
+- A link that cannot be read is left out. It made the whole result of `apps()` fail.
+- An app is no longer reported as `AppNotFound` only because its page has the words "not found".
+- Paragraphs of a description no longer run together.
+- The requirements of the PC version have no stray signs in French and Chinese.
+- A `Category` is still a `Category` after a model was written to JSON and read again.
+- The type hints accept `None` for all optional arguments, so a loop over the pages of `reviews()`
+  passes mypy.
+- `httpx` 1.0, which is in development, is excluded: the import of this library fails with it.
+- The README explains the conflict with the package `google-play-scraper`, which installs its files
+  into the same folder, and what `robots.txt` of Google Play disallows.
+- The source distribution has no tests. It had one file of them, which could not run.
+
 ## 0.2.1 (2026-12-25)
 
 - `throttle_requests_per_second` also limits parallel calls, from asyncio tasks and from threads.

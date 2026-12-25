@@ -6,7 +6,7 @@ result. A card is the short form, used in lists.
 
 import logging
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import SplitResult, parse_qs, urljoin, urlsplit
 
 from pydantic import HttpUrl
 
@@ -50,15 +50,28 @@ def read_offer(offer: Any) -> Dict[str, Any]:
 
 def store_link(link: Any) -> Optional[HttpUrl]:
     """Completes a link, which may be relative to the store."""
-    return url(urljoin(BASE_URL, link)) if nonempty(link) else None
+    try:
+        return url(urljoin(BASE_URL, link)) if nonempty(link) else None
+    except ValueError:
+        return None
+
+
+def link_path(link: Any) -> str:
+    """Reads the path of a link, which is empty for a broken one."""
+    return _split(link).path
 
 
 def query_param(link: Any, name: str) -> Optional[str]:
     """Reads a parameter of a link."""
-    if not isinstance(link, str):
-        return None
-    values = parse_qs(urlsplit(link).query).get(name)
+    values = parse_qs(_split(link).query).get(name)
     return values[0] if values else None
+
+
+def _split(link: Any) -> SplitResult:
+    try:
+        return urlsplit(link if isinstance(link, str) else "")
+    except ValueError:
+        return urlsplit("")
 
 
 def read_images(images: Any) -> List[HttpUrl]:

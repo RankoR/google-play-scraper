@@ -2,11 +2,10 @@
 
 import logging
 from typing import Any, List, Optional, Union
-from urllib.parse import urlsplit
 
 from .arguments import check_app_id, check_num
 from .extractor import at, nonempty, text
-from .listing import lacks_sections, read_cards
+from .listing import lacks_sections, link_path, read_cards
 from .operation import NOT_FOUND, HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import parse_rpc_response
@@ -90,8 +89,8 @@ def cluster_kind(section: Any) -> Optional[AppCluster]:
     if name.startswith("similar_apps_"):
         return AppCluster.SIMILAR
     # For a developer with a branded page, the cluster has no name and links to that page.
-    link = text(at(section, 21, 1, 2, 4, 2)) or ""
-    if name.startswith("more_by_") or urlsplit(link).path == "/store/apps/dev":
+    link = at(section, 21, 1, 2, 4, 2)
+    if name.startswith("more_by_") or link_path(link) == "/store/apps/dev":
         return AppCluster.SAME_DEVELOPER
     return None
 

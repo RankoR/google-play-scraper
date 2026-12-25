@@ -4,8 +4,10 @@ import httpx
 import pytest
 
 from google_play_scraper import (
-    AppNotFound, Availability, DeveloperLegalInfo, NetworkError, ParsingError, QuotaExceeded,
+    AppNotFound, Availability, DeveloperLegalInfo, HttpStatusError, NetworkError, ParsingError,
+    QuotaExceeded,
 )
+from google_play_scraper.internal import details
 from tests.fixtures import app_html, app_record, apps_rpc, fold, html_data, put, rpc, sale_offer
 
 NO_ROUTE = httpx.ConnectError("no route")
@@ -309,15 +311,7 @@ def test_a_refused_call_falls_back_to_the_details_page(play, refused):
     assert from_page.model_copy(update={"from_web_page": False}) == from_call
 
 
-@pytest.mark.parametrize(
-    "page",
-    [
-        '<div id="error-section">Страница не найдена.</div>',
-        "<p>the requested URL was not found</p>",
-        "<p>We're sorry</p>",
-        404,
-    ],
-)
+@pytest.mark.parametrize("page", ['<div id="error-section">Страница не найдена.</div>', 404])
 def test_an_error_page_is_a_missing_application(play, page):
     with pytest.raises(AppNotFound, match="com.example.app"):
         play.answer(apps_rpc(3), page).app("com.example.app")
@@ -325,7 +319,14 @@ def test_an_error_page_is_a_missing_application(play, page):
 
 @pytest.mark.parametrize(
     "page",
-    ["<html></html>", html_data(ds5=[]), html_data(ds5=[None, [None, None, [[None]]]])],
+    [
+        "<html></html>",
+        html_data(ds5=[]),
+        html_data(ds5=[None, [None, None, [[None]]]]),
+        # The words of the error page prove nothing: reviews and descriptions have them too.
+        html_data(ds6=[None, [None, None, app_record()]], ds7=["Network not found, 1 star"]),
+        "<h1>We're sorry...</h1><p>your computer may be sending automated queries</p>",
+    ],
 )
 def test_an_unknown_format_is_not_reported_as_a_missing_application(play, page):
     with pytest.raises(ParsingError):
@@ -343,3 +344,20 @@ def test_a_rate_limit_or_a_lost_connection_does_not_cause_another_request(play, 
 def test_an_invalid_id_is_rejected_without_a_request(play, app_id):
     with pytest.raises(ValueError, match="app_id"):
         play.app(app_id)
+
+
+def test_an_unexpected_exception_is_a_parsing_error_with_its_cause(play, monkeypatch):
+    def fail(record):
+        raise KeyError("future")
+
+    monkeypatch.setattr(details, "read_permissions", fail)
+    with pytest.raises(ParsingError, match="com.example.app.*future") as raised:
+        play.answer(apps_rpc(app_record()), app_html(app_record())).app("com.example.app")
+    assert isinstance(raised.value.__cause__, KeyError)
+    assert raised.value.__cause__.__traceback__ is not None
+
+
+def test_an_http_error_keeps_the_answer_for_debugging(play):
+    with pytest.raises(HttpStatusError) as raised:
+        play.answer(400, httpx.Response(500, content="details of the failure")).app("a.b")
+    assert raised.value.__cause__.response.text == "details of the failure"

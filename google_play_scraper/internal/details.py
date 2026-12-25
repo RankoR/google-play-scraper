@@ -120,7 +120,7 @@ def parse_app_page(html: str, app_id: str) -> AppDetails:
     payload = ScriptDataParser.parse(html).get("ds:5")
     if payload is None:
         # The texts of the error page are localized, its markup is not.
-        if any(sign in html for sign in ('id="error-section"', "not found", "We're sorry")):
+        if 'id="error-section"' in html:
             raise AppNotFound(f"App not found: {app_id}")
         raise ParsingError(f"Unexpected app response: no data for {app_id}")
     app = parse_record(at(payload, 1, 2), app_id)
@@ -129,6 +129,17 @@ def parse_app_page(html: str, app_id: str) -> AppDetails:
 
 
 def parse_record(record: Any, app_id: str) -> AppDetails:
+    try:
+        return _read_record(record, app_id)
+    except GooglePlayError:
+        raise
+    except Exception as error:
+        raise ParsingError(
+            f"Unexpected app response: cannot read {app_id}: {error!r:.200}"
+        ) from error
+
+
+def _read_record(record: Any, app_id: str) -> AppDetails:
     fields = read_fields(record, {**RECORD_SPECS, **DETAIL_SPECS})
     if fields["title"] is None:
         raise ParsingError(f"Unexpected app response: no title for {app_id}")

@@ -1,12 +1,25 @@
 from datetime import datetime
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, BeforeValidator, Field, HttpUrl
+from typing_extensions import Annotated
 
 from .constants import (
     Age, AnswerChoice, AppEventKind, Availability, Category, DataCategory, DataPurpose, DataType,
     DeviceType, IntegrationKind, SitemapKind, WearOsSupport,
 )
+
+
+def _known_category(value: Any) -> Any:
+    try:
+        return Category(value)
+    except ValueError:
+        return value
+
+
+# Plain text for a category that this version does not know. Without the validator, the
+# text of a known one would stay text, for example in JSON.
+AnyCategory = Annotated[Union[Category, str], BeforeValidator(_known_category)]
 
 
 class Sale(BaseModel):
@@ -137,7 +150,7 @@ class Tag(BaseModel):
     id: Optional[str] = None
     name: str
     # Set when the tag stands for a category.
-    category: Union[Category, str, None] = None
+    category: Optional[AnyCategory] = None
     # Store page with other apps for the tag: a category or a search.
     url: Optional[HttpUrl] = None
 
@@ -310,12 +323,12 @@ class SitemapEntry(BaseModel):
 class CategoryInfo(BaseModel):
     """A category in the menu of the store."""
     # Plain text for a category that this version does not know.
-    category: Union[Category, str]
+    category: AnyCategory
     # Localized.
     name: str
     # `Category.GAME` for a category of games, and `Category.FAMILY` for a theme of the
     # kids category.
-    parent: Union[Category, str, None] = None
+    parent: Optional[AnyCategory] = None
 
 
 class HomeRow(BaseModel):

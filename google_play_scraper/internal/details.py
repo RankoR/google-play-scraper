@@ -56,8 +56,9 @@ DETAIL_SPECS = {
     "countries": ElementSpec([84, 4], read_countries),
     "wear_os": ElementSpec([93], read_wear_os),
     "chart_rank": ElementSpec([58], read_chart_rank),
-    "content_descriptors": ElementSpec([9, 2, 1], nonempty),
-    "interactive_elements": ElementSpec([9, 3, 1], nonempty),
+    # These two are HTML, unlike the rating itself.
+    "content_descriptors": ElementSpec([9, 2, 1], lambda value: plain_text(nonempty(value))),
+    "interactive_elements": ElementSpec([9, 3, 1], lambda value: plain_text(nonempty(value))),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
     "developer_url": ElementSpec([68, 1, 4, 2], store_link),
     "developer_email": ElementSpec([69, 1, 0], text),

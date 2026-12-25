@@ -170,6 +170,14 @@ def test_text_fields_are_plain_and_prefer_the_localized_description(play):
     assert app.recent_changes == "What's new\r\nFixes"
 
 
+def test_the_parts_of_the_content_rating_are_plain_text(play):
+    app = app_with(play, ([9, 2, 1], "Mention d&#39;alcool"), ([9, 3, 1], "Chat &amp; more"))
+    assert app.content_descriptors == "Mention d'alcool"
+    assert app.interactive_elements == "Chat & more"
+    app = app_with(play, ([9, 2, 1], " "), ([9, 3], None))
+    assert app.content_descriptors is app.interactive_elements is None
+
+
 def test_a_machine_translation_is_marked_and_keeps_the_original(play):
     translation = [[[None, "Translated"]], "German (Germany)", "English (United States)"]
     app = app_with(play, ([12], translation))

@@ -3,8 +3,8 @@ import pytest
 
 from google_play_scraper import HttpStatusError, NetworkError, ParsingError, QuotaExceeded
 from tests.fixtures import (
-    EMPTY_PAGE, app_record, card, featured_section, html_data, next_page_rpc, notice_section,
-    put, rejected_rpc, rpc, search_html, search_rpc, search_section,
+    EMPTY_PAGE, app_record, apps_rpc, card, featured_section, html_data, image, next_page_rpc,
+    notice_section, put, rejected_rpc, rpc, search_html, search_rpc, search_section,
 )
 
 REFUSED = rejected_rpc("lGYRle", 3)
@@ -138,6 +138,32 @@ def test_the_featured_result_precedes_the_others(play):
     assert str(featured.icon) == "https://example.test/icon.png"
     assert (other.app_id, other.free) == ("com.example.other", True)
     assert (other.summary, other.description) == (None, "Example description")
+
+
+def test_the_featured_result_equals_the_overview_of_the_details(play):
+    record = app_record()
+    play.answer(search_rpc(featured_section(record, "com.example.app")), apps_rpc(record))
+    (featured,) = play.search("example")
+    assert featured.model_dump().items() <= play.app("com.example.app").model_dump().items()
+
+
+@pytest.mark.parametrize(
+    "sent, kept",
+    [
+        (["shot", "header"], ["shot"]),
+        (["header", "shot", "header"], ["header", "shot"]),
+        (["header", "shot"], ["header", "shot"]),
+        ([], []),
+    ],
+)
+def test_the_header_image_that_google_appends_is_no_screenshot(play, sent, kept):
+    entries = [card("com.example.one"), card("com.example.two")]
+    for entry in entries:
+        entry[2] = [image(f"https://example.test/{name}.png") for name in sent]
+    first, second = ([entry] for entry in entries)
+    play.answer(search_rpc(search_section(first, "NEXT")), next_page_rpc(search_section(second)))
+    for app in play.search("example"):
+        assert [shot.path for shot in app.screenshots] == [f"/{name}.png" for name in kept]
 
 
 def test_the_featured_result_and_cards_can_share_a_section(play):

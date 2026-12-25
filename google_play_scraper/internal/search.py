@@ -5,7 +5,9 @@ from typing import Any, List, Optional
 
 from .arguments import check_text
 from .extractor import at, items, nonempty, text
-from .listing import RECORD_SPECS, lacks_sections, query_param, read_cards, read_fields
+from .listing import (
+    RECORD_SPECS, drop_appended_header, lacks_sections, query_param, read_cards, read_fields,
+)
 from .operation import ENDPOINT_FAILURES, HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import ScriptDataParser, parse_rpc_response
@@ -64,10 +66,18 @@ def parse_search_html(html: str) -> AppPage:
 
 def parse_next_page(body: str) -> AppPage:
     section = at(parse_rpc_response(body, "qnKhOb", "search"), 0)
-    apps = read_cards(at(section, 22, 0), [0], "search")
+    apps = read_results(section)
     if apps is None:
         raise ParsingError("Unexpected search response: no readable next page")
     return AppPage(apps, page_token(section))
+
+
+def read_results(section: Any) -> Optional[List[AppOverview]]:
+    """Reads the ordinary results, which are in field 22."""
+    apps = read_cards(at(section, 22, 0), [0], "search")
+    for app in apps or []:
+        drop_appended_header(app)
+    return apps
 
 
 def page_token(section: Any) -> Optional[str]:
@@ -89,8 +99,7 @@ def read_sections(answer: Any) -> AppPage:
             else:
                 recognized = True
                 apps.append(app)
-        # Field 22 holds the ordinary results.
-        cards = read_cards(at(section, 22, 0), [0], "search")
+        cards = read_results(section)
         if cards is not None:
             recognized = True
             apps.extend(cards)

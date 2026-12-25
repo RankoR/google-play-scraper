@@ -3,7 +3,7 @@
 from typing import Any, List, Optional, Union
 
 from .extractor import (
-    ElementSpec, at, integer, items, nonempty, plain_text, text, timestamp, url,
+    ElementSpec, at, integer, nonempty, plain_text, text, timestamp, url,
 )
 from .listing import RECORD_SPECS, read_fields, store_link
 from .operation import NOT_FOUND, HttpRequest, Locale, rpc_batch_request
@@ -17,10 +17,6 @@ def read_histogram(data: Any) -> dict[str, int]:
     return {str(stars): integer(at(data, stars, 1)) or 0 for stars in range(1, 6)}
 
 
-def read_screenshots(images: Any) -> list:
-    return [link for image in items(images) if (link := url(at(image, 3, 2)))]
-
-
 def read_availability(status: Any) -> Optional[Availability]:
     if status == []:
         return Availability.UNAVAILABLE
@@ -29,7 +25,6 @@ def read_availability(status: Any) -> Optional[Availability]:
 
 
 DETAIL_SPECS = {
-    "installs": ElementSpec([13, 0], text),
     "min_installs": ElementSpec([13, 1]),
     "max_installs": ElementSpec([13, 2]),
     "ratings": ElementSpec([51, 2, 1]),
@@ -45,11 +40,7 @@ DETAIL_SPECS = {
     # The second place holds the address of the legal entity.
     "developer_address": ElementSpec([69, 2, 0], nonempty, fallback_path=[69, 4, 2, 0]),
     "privacy_policy": ElementSpec([99, 0, 5, 2], url),
-    "genre": ElementSpec([79, 0, 0, 0], text),
     "genre_id": ElementSpec([79, 0, 0, 2], text),
-    "header_image": ElementSpec([96, 0, 3, 2], url),
-    "video": ElementSpec([100, 0, 0, 3, 2], url),
-    "content_rating": ElementSpec([9, 0], text),
     "released": ElementSpec([10, 0], text),
     "updated": ElementSpec([145, 0, 1, 0], timestamp),
     "version": ElementSpec([140, 0, 0, 0], text),
@@ -119,7 +110,6 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
         app_id=app_id,
         available=availability and availability == Availability.AVAILABLE,
         description_translation=read_translation(record),
-        screenshots=read_screenshots(at(record, 78, 0)),
         offers_iap=offers_iap(at(record, 19)),
         **fields,
     )

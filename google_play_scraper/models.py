@@ -52,7 +52,7 @@ CoercedHistogram = Annotated[Dict[str, int], BeforeValidator(_coerce_histogram)]
 
 
 class AppOverview(BaseModel):
-    """Minimal app details used in lists/search.
+    """App details used in lists/search.
 
     `summary` and `developer_id` are `None` in lists, because Google leaves them out
     there. `developer_id` is the numeric ID that every developer has.
@@ -69,6 +69,13 @@ class AppOverview(BaseModel):
     summary: Optional[str] = None
     description: Optional[str] = None
     description_html: Optional[str] = None
+    genre: Optional[str] = None
+    installs: Optional[str] = None
+    content_rating: Optional[str] = None
+    header_image: Optional[HttpUrl] = None
+    # For all device types together.
+    screenshots: List[HttpUrl] = Field(default_factory=list)
+    video: Optional[HttpUrl] = None
 
 
 class DescriptionTranslation(BaseModel):
@@ -89,7 +96,6 @@ class AppDetails(AppOverview):
     # Set when `description` is a machine translation. Google may translate `summary`
     # in the same way, without a mark.
     description_translation: Optional[DescriptionTranslation] = None
-    installs: Optional[str] = None
     min_installs: CoercedInt = 0
     max_installs: CoercedInt = 0
     ratings: CoercedInt = 0
@@ -108,12 +114,7 @@ class AppDetails(AppOverview):
     developer_website: Optional[HttpUrl] = None
     developer_address: Optional[str] = None
     privacy_policy: Optional[HttpUrl] = None
-    genre: Optional[str] = None
     genre_id: Optional[str] = None
-    header_image: Optional[HttpUrl] = None
-    screenshots: List[HttpUrl] = Field(default_factory=list)
-    video: Optional[HttpUrl] = None
-    content_rating: Optional[str] = None
     released: Optional[str] = None
     updated: Optional[datetime] = None
     version: Optional[str] = None

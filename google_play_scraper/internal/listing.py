@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from pydantic import HttpUrl
 
 from .extractor import (
-    ElementSpec, at, extract_from_spec, nonempty, number, plain_text, text, url,
+    ElementSpec, at, extract_from_spec, items, nonempty, number, plain_text, text, url,
 )
 from ..models import AppOverview
 
@@ -37,6 +37,10 @@ def query_param(link: Any, name: str) -> Optional[str]:
     return values[0] if values else None
 
 
+def read_images(images: Any) -> List[HttpUrl]:
+    return [link for image in items(images) if (link := url(at(image, 3, 2)))]
+
+
 RECORD_SPECS = {
     "title": ElementSpec([0, 0], text),
     "icon": ElementSpec([95, 0, 3, 2], url),
@@ -50,6 +54,12 @@ RECORD_SPECS = {
     "summary": ElementSpec([73, 0, 1], plain_text),
     # Google puts its translation, when there is one, next to the original.
     "description_html": ElementSpec([12, 0, 0, 1], nonempty, fallback_path=[72, 0, 1]),
+    "genre": ElementSpec([79, 0, 0, 0], text),
+    "installs": ElementSpec([13, 0], text),
+    "content_rating": ElementSpec([9, 0], text),
+    "header_image": ElementSpec([96, 0, 3, 2], url),
+    "screenshots": ElementSpec([78, 0], read_images),
+    "video": ElementSpec([100, 0, 0, 3, 2], url),
 }
 
 CARD_SPECS = {
@@ -63,6 +73,12 @@ CARD_SPECS = {
     "free": ElementSpec([8, 1, 0, 0], is_free),
     # The only text on a card is the full description, never the summary.
     "description_html": ElementSpec([13, 1], text),
+    "genre": ElementSpec([5], nonempty),
+    "installs": ElementSpec([15], nonempty),
+    "content_rating": ElementSpec([24, 0], nonempty),
+    "header_image": ElementSpec([22, 3, 2], url),
+    "screenshots": ElementSpec([2], read_images),
+    "video": ElementSpec([12, 0, 0, 3, 2], url),
 }
 
 
@@ -70,6 +86,7 @@ def read_fields(entry: Any, specs: Dict[str, ElementSpec]) -> Dict[str, Any]:
     """Reads a record or a card into the arguments of its model."""
     fields = extract_from_spec(entry, specs)
     fields["description"] = plain_text(fields["description_html"])
+    fields["screenshots"] = fields["screenshots"] or []
     return fields
 
 
@@ -99,6 +116,15 @@ def read_cards(
         else:
             apps.append(app)
     return apps if apps or not cards else None
+
+
+def drop_appended_header(app: AppOverview) -> None:
+    """Removes the header image that Google adds to the screenshots of some cards.
+
+    A developer may also use it as a real screenshot, so only the last one goes.
+    """
+    if app.header_image and app.screenshots[-1:] == [app.header_image]:
+        app.screenshots.pop()
 
 
 def lacks_sections(answer: Any, page: int) -> bool:

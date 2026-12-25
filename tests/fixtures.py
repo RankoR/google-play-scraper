@@ -108,6 +108,12 @@ def card(app_id, title="Example App", description="Example description"):
         ([8, 1, 0], [0, "USD", ""]),
         ([13, 1], description),
         ([14], "Example Developer"),
+        ([2], [image("https://example.test/shot-1.png"), image("https://example.test/shot-2.png")]),
+        ([5], "Tools"),
+        ([12, 0, 0, 3, 2], "https://example.test/video"),
+        ([15], "1,000+"),
+        ([22], image("https://example.test/header.png")),
+        ([24, 0], "Everyone"),
     ]:
         put(root, path, value)
     return root

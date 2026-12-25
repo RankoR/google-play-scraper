@@ -1,7 +1,7 @@
 import pytest
 
 from google_play_scraper import Age, Category, Collection, ParsingError
-from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, rpc
+from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, image, rpc
 
 
 def test_reads_the_cards(play):
@@ -17,7 +17,28 @@ def test_reads_the_cards(play):
     assert one.description == "Listed & great\r\nApp"
     assert one.description_html == "Listed &amp; great<br><b>App</b>"
     assert one.summary is None
+    assert (one.genre, one.installs, one.content_rating) == ("Tools", "1,000+", "Everyone")
+    assert str(one.header_image) == "https://example.test/header.png"
+    assert [str(shot) for shot in one.screenshots] == [
+        "https://example.test/shot-1.png", "https://example.test/shot-2.png",
+    ]
+    assert str(one.video) == "https://example.test/video"
     assert (two.free, two.price_text) == (False, "$1.99")
+
+
+def test_a_card_with_only_an_id_and_a_title_is_readable(play):
+    bare = [["com.example.bare", 7], None, [], "Bare", [], "", {"13": []}]
+    (app,) = play.answer(chart_rpc([bare])).list()
+    values = app.model_dump(exclude={"app_id", "title", "screenshots"}).values()
+    assert set(values) == {None}
+    assert app.screenshots == []
+
+
+def test_a_chart_keeps_the_header_image_among_the_screenshots(play):
+    entry = card("com.example.one")
+    entry[2] = [image("https://example.test/header.png")]
+    (app,) = play.answer(chart_rpc([entry])).list()
+    assert app.screenshots == [app.header_image]
 
 
 def test_a_folded_card_reads_the_same(play):

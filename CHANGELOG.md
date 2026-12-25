@@ -13,6 +13,8 @@
 - New method `apps()` for the details of many applications, 50 with each request.
 - `app()` uses the same call. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
+- The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,
+  `header_image`, `screenshots` and `video`.
 - `search()` returns up to about 250 results. It stopped at about 30, whatever `num` was. An empty
   term raises `ValueError`.
 - New errors `NetworkError` and `HttpStatusError` with the status in `status_code`; both are a

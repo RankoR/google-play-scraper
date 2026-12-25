@@ -20,10 +20,11 @@ from .internal.review_history import fetch_review, fetch_review_history
 from .internal.reviews import fetch_reviews
 from .internal.search import search_apps
 from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
+from .internal.stories import fetch_stories
 from .internal.suggestions import suggest_terms
 from .models import (
-    AppDetails, AppEvent, AppOverview, CategoryInfo, Developer, HomeRow, Review,
-    ReviewVersion, SitemapEntry,
+    AppDetails, AppEvent, AppOverview, CategoryInfo, Developer, EditorialStory, HomeRow,
+    Review, ReviewVersion, SitemapEntry,
 )
 
 T = TypeVar("T")
@@ -523,3 +524,19 @@ class GooglePlayClient:
         self, app_id: str, lang: str = None, country: str = None
     ) -> List[AppEvent]:
         return await self._arun(fetch_events(app_id, self._locale(lang, country)))
+
+    def stories(
+        self, app_id: str, lang: str = None, country: str = None
+    ) -> List[EditorialStory]:
+        """Fetches the stories by the editors of Google Play that feature an app.
+
+        Each one has a title and a link, not the text. Google changes their order from
+        call to call. The list is empty when no story features the app in the country, and
+        also when there is no such app.
+        """
+        return self._run(fetch_stories(app_id, self._locale(lang, country)))
+
+    async def astories(
+        self, app_id: str, lang: str = None, country: str = None
+    ) -> List[EditorialStory]:
+        return await self._arun(fetch_stories(app_id, self._locale(lang, country)))

@@ -20,6 +20,7 @@ RPC_METHODS = {
     "review": (("com.example.app", "review-1"), "oCPfdb"),
     "reviews": (("com.example.app",), "UsvDTd"),
     "similar": (("com.example.app",), "ag2B9c"),
+    "stories": (("com.example.app",), "yowZ5"),
     "suggest": (("term",), "IJ4APc"),
 }
 

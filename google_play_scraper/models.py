@@ -382,3 +382,15 @@ class AppEvent(BaseModel):
     start: Optional[datetime] = None
     end: Optional[datetime] = None
     image: Optional[HttpUrl] = None
+
+
+class EditorialStory(BaseModel):
+    """A story by the editors of Google Play that features an app."""
+    id: str
+    url: HttpUrl
+    # These texts are localized.
+    title: str
+    subtitle: Optional[str] = None
+    # Name of the section, for example `From the editors`.
+    label: Optional[str] = None
+    image: Optional[HttpUrl] = None

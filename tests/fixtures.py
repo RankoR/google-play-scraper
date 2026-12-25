@@ -371,6 +371,19 @@ def events_rpc(*answers):
     return batch_rpc("QegzEc", dict(enumerate(answers)))
 
 
+def story(link="/store/apps/editorial?id=mc_example"):
+    entry = []
+    for path, value in [
+        ([2, 1], "Example &amp; title"),
+        ([3, 1], "Example subtitle"),
+        ([4], image("https://example.test/story.png")),
+        ([6], "Example label"),
+        ([7, 4, 2], link),
+    ]:
+        put(entry, path, value)
+    return entry
+
+
 def promotion_rpc(section):
     return rpc("WY8VIe", [None, [None, [section]]])
 

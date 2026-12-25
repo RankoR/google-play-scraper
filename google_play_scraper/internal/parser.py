@@ -1,9 +1,9 @@
 import json
 import re
-from typing import Any, Iterator
+from typing import Any, Dict, Iterator, List, Union
 
 from .extractor import at
-from ..exceptions import ParsingError, RpcError
+from ..exceptions import GooglePlayError, ParsingError, RpcError
 
 
 class ScriptDataParser:
@@ -61,6 +61,29 @@ def parse_rpc_response(body: str, rpc_id: str, operation: str) -> Any:
         if row[1:2] == [rpc_id]:
             return _rpc_payload(row, operation)
     raise ParsingError(f"Unexpected {operation} response: no answer to {rpc_id}")
+
+
+def parse_rpc_batch(
+    body: str, rpc_id: str, count: int, operation: str
+) -> List[Union[Any, GooglePlayError]]:
+    """Decodes the answers to `count` calls of `rpc_id` in one request, in their order.
+
+    Google answers in any order, with the position of the call as the tag. A call
+    that failed or has no answer has an error in its place.
+    """
+    rows: Dict[str, list] = {}
+    for row in _rpc_rows(body):
+        if row[1:2] == [rpc_id]:
+            rows.setdefault(str(row[-1]), row)
+    if not rows:
+        raise ParsingError(f"Unexpected {operation} response: no answer to {rpc_id}")
+    answers = []
+    for position in range(count):
+        try:
+            answers.append(_rpc_payload(rows.get(str(position), []), operation))
+        except (ParsingError, RpcError) as error:
+            answers.append(error)
+    return answers
 
 
 def _rpc_rows(body: str) -> Iterator[list]:

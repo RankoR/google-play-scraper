@@ -34,5 +34,5 @@ def test_an_unknown_format_is_an_error(play, answer):
 
 
 def test_an_empty_term_is_rejected_without_a_request(play):
-    with pytest.raises(ValueError, match="Term"):
+    with pytest.raises(ValueError, match="term"):
         play.suggest("")

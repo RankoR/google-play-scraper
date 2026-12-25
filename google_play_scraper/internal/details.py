@@ -1,15 +1,15 @@
-"""Details of one application."""
+"""The complete record of an application, and the requests that return it."""
 
-from typing import Any, Optional
+from typing import Any, List, Optional, Union
 
 from .extractor import (
     ElementSpec, at, integer, items, nonempty, plain_text, text, timestamp, url,
 )
 from .listing import RECORD_SPECS, read_fields, store_link
-from .operation import HttpRequest, Locale, Operation
-from .parser import ScriptDataParser
+from .operation import NOT_FOUND, HttpRequest, Locale, rpc_batch_request
+from .parser import ScriptDataParser, parse_rpc_batch
 from ..constants import Availability
-from ..exceptions import AppNotFound, HttpStatusError, ParsingError
+from ..exceptions import AppNotFound, GooglePlayError, ParsingError, RpcError
 from ..models import AppDetails, DescriptionTranslation
 
 
@@ -57,26 +57,57 @@ DETAIL_SPECS = {
 }
 
 
-def fetch_app(app_id: str, locale: Locale) -> Operation[AppDetails]:
-    if not app_id:
-        raise ValueError("app_id cannot be empty")
+# Numbers of the record fields that are read here. A number is one higher than the
+# index of the field. An unknown number makes Google refuse the whole call.
+RECORD_FIELDS = [
+    1, 10, 11, 13, 14, 19, 20, 52, 58, 69, 70, 73, 74, 79, 80, 96, 97, 100, 101, 141, 145, 146,
+]
+
+# Google rejects the call for field 145, the recent changes, without the last option.
+RECORD_OPTIONS = [[None] * 22 + [[1]]]
+
+
+def apps_request(app_ids: List[str], locale: Locale) -> HttpRequest:
+    # An item is an ID with its type; 7 is an Android application.
+    calls = [
+        [None, None, [RECORD_FIELDS], RECORD_OPTIONS, None, [[app_id, 7]]]
+        for app_id in app_ids
+    ]
+    return rpc_batch_request("Ws7gDc", calls, locale)
+
+
+def app_page_request(app_id: str, locale: Locale) -> HttpRequest:
+    return HttpRequest("GET", "/store/apps/details", {"id": app_id, **locale})
+
+
+def parse_apps(body: str, app_ids: List[str]) -> List[Union[AppDetails, GooglePlayError]]:
+    """Reads the details or the error of each application of a request."""
+    answers = parse_rpc_batch(body, "Ws7gDc", len(app_ids), "app")
+    return [_read_answer(answer, app_id) for answer, app_id in zip(answers, app_ids)]
+
+
+def _read_answer(answer: Any, app_id: str) -> Union[AppDetails, GooglePlayError]:
+    if isinstance(answer, RpcError) and answer.code == NOT_FOUND:
+        return AppNotFound(f"App not found: {app_id}")
+    if isinstance(answer, GooglePlayError):
+        return answer
     try:
-        html = yield HttpRequest("GET", "/store/apps/details", {"id": app_id, **locale})
-    except HttpStatusError as error:
-        if error.status_code == 404:
-            raise AppNotFound(f"App not found: {app_id}") from error
-        raise
-    return parse_app_page(html, app_id)
+        return parse_record(at(answer, 1, 2), app_id)
+    except ParsingError as error:
+        return error
 
 
 def parse_app_page(html: str, app_id: str) -> AppDetails:
+    """Parses the page of the website, which embeds the same answer."""
     payload = ScriptDataParser.parse(html).get("ds:5")
     if payload is None:
         # The texts of the error page are localized, its markup is not.
         if any(sign in html for sign in ('id="error-section"', "not found", "We're sorry")):
             raise AppNotFound(f"App not found: {app_id}")
         raise ParsingError(f"Unexpected app response: no data for {app_id}")
-    return parse_record(at(payload, 1, 2), app_id)
+    app = parse_record(at(payload, 1, 2), app_id)
+    app.from_web_page = True
+    return app
 
 
 def parse_record(record: Any, app_id: str) -> AppDetails:

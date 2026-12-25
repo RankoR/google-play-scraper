@@ -2,6 +2,7 @@
 
 from typing import List
 
+from .arguments import check_text
 from .extractor import at, text
 from .operation import Locale, Operation, rpc_request
 from .parser import parse_rpc_response
@@ -9,8 +10,7 @@ from ..exceptions import ParsingError
 
 
 def suggest_terms(term: str, locale: Locale) -> Operation[List[str]]:
-    if not term:
-        raise ValueError("Term cannot be empty")
+    check_text("term", term)
     params = {
         "bl": "boq_playuiserver_20190903.08_p0",
         "authuser": "0",

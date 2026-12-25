@@ -1,16 +1,21 @@
 from datetime import datetime
 
+import httpx
 import pytest
 
-from google_play_scraper import AppNotFound, Availability, ParsingError
-from tests.fixtures import app_html, app_record, fold, html_data, put
+from google_play_scraper import (
+    AppNotFound, Availability, NetworkError, ParsingError, QuotaExceeded,
+)
+from tests.fixtures import app_html, app_record, apps_rpc, fold, html_data, put, rpc
+
+NO_ROUTE = httpx.ConnectError("no route")
 
 
 def app_with(play, *changes):
     record = app_record()
     for path, value in changes:
         put(record, path, value)
-    return play.answer(app_html(record)).app("com.example.app")
+    return play.answer(apps_rpc(record)).app("com.example.app")
 
 
 def test_reads_every_field(play):
@@ -47,6 +52,7 @@ def test_reads_every_field(play):
     assert app.updated == datetime.fromtimestamp(1_600_000_000)
     assert app.version == "1.0.0"
     assert app.recent_changes == "Example changes"
+    assert app.from_web_page is False
 
 
 @pytest.mark.parametrize("keep", [0, 1, 60, 141])
@@ -54,22 +60,43 @@ def test_a_folded_record_reads_the_same(play, keep):
     record = app_record()
     folded = fold(record, keep)
     folded[-1]["146"] = fold(record[145], 0)
-    play.answer(app_html(record), app_html(folded))
+    play.answer(apps_rpc(record), apps_rpc(folded))
     assert play.app("com.example.app") == play.app("com.example.app")
 
 
-def test_requests_the_details_page_with_the_default_or_given_locale(play):
-    page = app_html(app_record())
-    play.answer(page, page)
-    play.app("com.example.app")
-    play.app("com.example.app", lang="pt", country="br")
-    assert [request.path for request in play.requests] == ["/store/apps/details"] * 2
-    assert play.requests[0].params == {"id": "com.example.app", "hl": "en", "gl": "us"}
-    assert play.requests[1].params == {"id": "com.example.app", "hl": "pt", "gl": "br"}
+def test_sends_one_details_call_with_the_locale(play):
+    play.answer(apps_rpc(app_record())).app("com.example.app", lang="pt", country="br")
+    (request,) = play.requests
+    assert (request.method, request.path) == ("POST", "/_/PlayStoreUi/data/batchexecute")
+    assert request.params == {"rpcids": "Ws7gDc", "hl": "pt", "gl": "br"}
+    (call,) = request.calls
+    assert (call.rpc_id, call.tag) == ("Ws7gDc", "0")
+    assert call.arguments[5] == [["com.example.app", 7]]
+    assert call.arguments[3][0][22] == [1]
+
+
+def test_requests_exactly_the_fields_that_are_read(play):
+    """A missing number loses its field without an error."""
+    record = app_record()
+    put(record, [12], [[[None, "Translated"]], "German", "English"])
+    complete = play.answer(apps_rpc(record)).app("com.example.app")
+    (requested,) = play.requests[0].calls[0].arguments[2]
+    read = []
+    for index in range(len(record)):
+        changed = [None if position == index else field for position, field in enumerate(record)]
+        page = [app_html(changed)] if index == 0 else []
+        play.answer(apps_rpc(changed), *page)
+        try:
+            app = play.app("com.example.app")
+        except ParsingError:
+            app = None
+        if app != complete:
+            read.append(index + 1)
+    assert requested == read
 
 
 def test_a_record_with_only_a_title_is_readable(play):
-    app = play.answer(app_html([["Example App"]])).app("com.example.app")
+    app = play.answer(apps_rpc([["Example App"]])).app("com.example.app")
     assert app.title == "Example App"
     assert app.installs is app.description is app.free is app.updated is None
     assert (app.ratings, app.price, app.screenshots) == (0, 0.0, [])
@@ -201,22 +228,40 @@ def test_the_developer_link_does_not_replace_a_missing_id(play):
     assert app_with(play, ([68, 2], None)).developer_id is None
 
 
+def test_a_missing_application(play):
+    with pytest.raises(AppNotFound, match="com.example.app"):
+        play.answer(apps_rpc(5)).app("com.example.app")
+    assert len(play.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [apps_rpc(3), apps_rpc([[None]]), apps_rpc(), rpc("Ws7gDc", []), "not an answer", 400, 404],
+)
+def test_a_refused_call_falls_back_to_the_details_page(play, refused):
+    record = app_record()
+    play.answer(refused, app_html(record), apps_rpc(record))
+    from_page = play.app("com.example.app", lang="pt", country="br")
+    page = play.requests[1]
+    assert (page.method, page.path) == ("GET", "/store/apps/details")
+    assert page.params == {"id": "com.example.app", "hl": "pt", "gl": "br"}
+    assert from_page.from_web_page is True
+    from_call = play.app("com.example.app")
+    assert from_page.model_copy(update={"from_web_page": False}) == from_call
+
+
 @pytest.mark.parametrize(
     "page",
     [
         '<div id="error-section">Страница не найдена.</div>',
         "<p>the requested URL was not found</p>",
         "<p>We're sorry</p>",
+        404,
     ],
 )
 def test_an_error_page_is_a_missing_application(play, page):
     with pytest.raises(AppNotFound, match="com.example.app"):
-        play.answer(page).app("com.example.app")
-
-
-def test_http_404_is_a_missing_application(play):
-    with pytest.raises(AppNotFound):
-        play.answer(404).app("com.example.app")
+        play.answer(apps_rpc(3), page).app("com.example.app")
 
 
 @pytest.mark.parametrize(
@@ -225,9 +270,17 @@ def test_http_404_is_a_missing_application(play):
 )
 def test_an_unknown_format_is_not_reported_as_a_missing_application(play, page):
     with pytest.raises(ParsingError):
-        play.answer(page).app("com.example.app")
+        play.answer(apps_rpc(3), page).app("com.example.app")
 
 
-def test_an_empty_id_is_rejected_without_a_request(play):
+@pytest.mark.parametrize("answer, error", [(429, QuotaExceeded), (NO_ROUTE, NetworkError)])
+def test_a_rate_limit_or_a_lost_connection_does_not_cause_another_request(play, answer, error):
+    with pytest.raises(error):
+        play.answer(answer).app("com.example.app")
+    assert len(play.requests) == 1
+
+
+@pytest.mark.parametrize("app_id", ["", " ", "com.example app", "com.example.app\n", None])
+def test_an_invalid_id_is_rejected_without_a_request(play, app_id):
     with pytest.raises(ValueError, match="app_id"):
-        play.app("")
+        play.app(app_id)

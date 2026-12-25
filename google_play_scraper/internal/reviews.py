@@ -3,6 +3,7 @@
 import logging
 from typing import Any, List, Optional
 
+from .arguments import check_app_id
 from .extractor import ElementSpec, at, extract_from_spec, integer, nonempty, text, timestamp, url
 from .operation import Locale, Operation, rpc_request
 from .parser import parse_rpc_response
@@ -32,8 +33,7 @@ REVIEW_SPECS = {
 def fetch_reviews(
     app_id: str, sort: Sort, num: int, pagination_token: Optional[str], locale: Locale
 ) -> Operation[tuple[List[Review], Optional[str]]]:
-    if not app_id:
-        raise ValueError("app_id cannot be empty")
+    check_app_id(app_id)
     if not 1 <= num <= MAX_PAGE_SIZE:
         raise ValueError(f"num must be between 1 and {MAX_PAGE_SIZE}")
     arguments = [

@@ -1,11 +1,11 @@
-from typing import Optional, List, Union, TypeVar
+from typing import Iterable, List, Optional, TypeVar, Union
 
 import httpx
 
 from .constants import Category, Collection, Sort, Age
 from .exceptions import GooglePlayError
+from .internal.apps import AppResult, fetch_app, fetch_apps
 from .internal.charts import list_apps
-from .internal.details import fetch_app
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.request import Requester
 from .internal.reviews import fetch_reviews
@@ -119,12 +119,36 @@ class GooglePlayClient:
         return self._requester.merge_locale_params({"hl": lang, "gl": country})
 
     def app(self, app_id: str, lang: str = None, country: str = None) -> AppDetails:
+        """Fetches the details of an app.
+
+        When Google refuses the details call or changes its answer, the page of the
+        website is read instead, and `from_web_page` is set.
+        """
         return self._run(fetch_app(app_id, self._locale(lang, country)))
 
     async def aapp(
         self, app_id: str, lang: str = None, country: str = None
     ) -> AppDetails:
         return await self._arun(fetch_app(app_id, self._locale(lang, country)))
+
+    def apps(
+        self, app_ids: Iterable[str], lang: str = None, country: str = None
+    ) -> List[AppResult]:
+        """Fetches the details of several apps, 50 with each request.
+
+        The result has one entry for each ID, in the same order: the details, or a
+        `GooglePlayError` in place of an app that is missing or cannot be read.
+
+        When Google refuses a call, the page of the website is read instead, one for
+        each app. A lost connection, a rate limit, or three HTTP errors in a row end
+        this: finished results stay, and all other apps get that error.
+        """
+        return self._run(fetch_apps(app_ids, self._locale(lang, country)))
+
+    async def aapps(
+        self, app_ids: Iterable[str], lang: str = None, country: str = None
+    ) -> List[AppResult]:
+        return await self._arun(fetch_apps(app_ids, self._locale(lang, country)))
 
     def search(
         self,

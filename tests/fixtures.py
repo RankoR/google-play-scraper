@@ -78,6 +78,25 @@ def app_html(record):
     return html_data(ds5=[None, [None, None, record]])
 
 
+def batch_rpc(rpc_id, answers):
+    """Answers to several calls in one request: a value or a status for each position."""
+    rows = []
+    for position, answer in answers.items():
+        if isinstance(answer, int):
+            rows.append(["wrb.fr", rpc_id, None, None, None, [answer], str(position)])
+        else:
+            rows.append(["wrb.fr", rpc_id, json.dumps(answer), None, None, None, str(position)])
+    return json.dumps(rows)
+
+
+def apps_rpc(*answers):
+    """The answer of the details call: a record or a status for each application."""
+    return batch_rpc("Ws7gDc", {
+        position: answer if isinstance(answer, int) else [None, [None, None, answer]]
+        for position, answer in enumerate(answers)
+    })
+
+
 def card(app_id, title="Example App", description="Example description"):
     """The short form of an application, used in lists."""
     root = []

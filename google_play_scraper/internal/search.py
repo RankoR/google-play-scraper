@@ -3,6 +3,7 @@
 import logging
 from typing import Any, List, Optional
 
+from .arguments import check_text
 from .extractor import at, items, nonempty, text
 from .listing import RECORD_SPECS, lacks_sections, query_param, read_cards, read_fields
 from .operation import ENDPOINT_FAILURES, HttpRequest, Locale, Operation, rpc_request
@@ -22,8 +23,7 @@ PAGE_SPEC = [[8, [50, 50]], None, None, [12]]
 def search_apps(
     term: str, num: int, price: str, locale: Locale
 ) -> Operation[List[AppOverview]]:
-    if not term or not term.strip():
-        raise ValueError("term cannot be empty")
+    check_text("term", term)
     if num <= 0:
         return []
     price_code = PRICES.get(price, 0)

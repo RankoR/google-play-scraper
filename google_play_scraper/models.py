@@ -119,6 +119,9 @@ class AppDetails(AppOverview):
     version: Optional[str] = None
     recent_changes: Optional[str] = None
     comments: List[str] = Field(default_factory=list)
+    # Whether the details come from the page of the website, which is read when Google
+    # refuses the details call. The page lacks some of the data.
+    from_web_page: bool = False
 
 
 class Review(BaseModel):

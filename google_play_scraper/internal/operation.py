@@ -11,7 +11,7 @@ transfer, so paging and fallbacks behave the same in both clients.
 import json
 from collections.abc import Generator
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, TypeVar
+from typing import Any, Dict, List, Optional, TypeVar
 
 from ..exceptions import HttpStatusError, ParsingError, RpcError
 
@@ -22,6 +22,9 @@ T = TypeVar("T")
 ENDPOINT_FAILURES = (RpcError, HttpStatusError, ParsingError)
 
 RPC_PATH = "/_/PlayStoreUi/data/batchexecute"
+
+# The RPC status for a missing item.
+NOT_FOUND = 5
 
 # The parameters `hl` and `gl` of a request.
 Locale = Dict[str, str]
@@ -42,10 +45,17 @@ Operation = Generator[HttpRequest, str, T]
 def rpc_request(
     rpc_id: str, arguments: Any, locale: Locale, params: Optional[Dict[str, str]] = None
 ) -> HttpRequest:
-    call = [rpc_id, json.dumps(arguments), None, "generic"]
+    return _rpc_request(rpc_id, {"generic": arguments}, {**locale, **(params or {})})
+
+
+def rpc_batch_request(rpc_id: str, calls: List[Any], locale: Locale) -> HttpRequest:
+    """Sends several calls in one request, each one with its position as the tag."""
+    tagged = {str(position): arguments for position, arguments in enumerate(calls)}
+    return _rpc_request(rpc_id, tagged, locale)
+
+
+def _rpc_request(rpc_id: str, calls: Dict[str, Any], params: Dict[str, str]) -> HttpRequest:
+    rows = [[rpc_id, json.dumps(arguments), None, tag] for tag, arguments in calls.items()]
     return HttpRequest(
-        "POST",
-        RPC_PATH,
-        {"rpcids": rpc_id, **locale, **(params or {})},
-        {"f.req": json.dumps([[call]])},
+        "POST", RPC_PATH, {"rpcids": rpc_id, **params}, {"f.req": json.dumps([rows])}
     )

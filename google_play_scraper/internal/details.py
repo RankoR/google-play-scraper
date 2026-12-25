@@ -15,11 +15,23 @@ from .permissions import read_permissions
 from .signing import read_signing_certificates
 from ..constants import Availability
 from ..exceptions import AppNotFound, GooglePlayError, ParsingError, RpcError
-from ..models import AppDetails, DescriptionTranslation
+from ..models import AppDetails, DescriptionTranslation, DeveloperLegalInfo
 
 
 def read_histogram(data: Any) -> dict[str, int]:
     return {str(stars): integer(at(data, stars, 1)) or 0 for stars in range(1, 6)}
+
+
+def read_legal_info(legal: Any) -> Optional[DeveloperLegalInfo]:
+    name = nonempty(at(legal, 0))
+    if name is None:
+        return None
+    return DeveloperLegalInfo(
+        name=name,
+        email=nonempty(at(legal, 1, 0)),
+        address=nonempty(at(legal, 2, 0)),
+        phone=nonempty(at(legal, 3)),
+    )
 
 
 def read_availability(status: Any) -> Optional[Availability]:
@@ -49,6 +61,8 @@ DETAIL_SPECS = {
     "developer_website": ElementSpec([69, 0, 5, 2], url),
     # The second place holds the address of the legal entity.
     "developer_address": ElementSpec([69, 2, 0], nonempty, fallback_path=[69, 4, 2, 0]),
+    "developer_phone": ElementSpec([69, 3], nonempty),
+    "developer_legal": ElementSpec([69, 4], read_legal_info),
     "privacy_policy": ElementSpec([99, 0, 5, 2], url),
     "genre_id": ElementSpec([79, 0, 0, 2], text),
     "released": ElementSpec([10, 0], text),

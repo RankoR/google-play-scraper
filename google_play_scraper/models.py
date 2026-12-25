@@ -201,6 +201,16 @@ class ChildrenAudience(BaseModel):
     teacher_notes: List[TeacherNote] = Field(default_factory=list)
 
 
+class DeveloperLegalInfo(BaseModel):
+    """Legal identity of a developer, which can be a person or a company."""
+    # Often differs from the developer name of the app.
+    name: str
+    email: Optional[str] = None
+    # Usually on several lines.
+    address: Optional[str] = None
+    phone: Optional[str] = None
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -221,7 +231,10 @@ class AppDetails(AppOverview):
     developer_url: Optional[HttpUrl] = None
     developer_email: Optional[str] = None
     developer_website: Optional[HttpUrl] = None
+    # The legal address, unless Google sends another one for contact.
     developer_address: Optional[str] = None
+    developer_phone: Optional[str] = None
+    developer_legal: Optional[DeveloperLegalInfo] = None
     privacy_policy: Optional[HttpUrl] = None
     genre_id: Optional[str] = None
     released: Optional[str] = None

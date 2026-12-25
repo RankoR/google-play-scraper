@@ -24,6 +24,7 @@
   - `target_sdk`, `min_sdk`, `countries`, `wear_os` and `pc_version`.
   - `chart_rank`, `tags`, `content_descriptors`, `interactive_elements`, `children` with the
     approval by teachers, and `is_government`.
+  - `developer_phone` and `developer_legal`.
 - `price` is `None` when Google sends no price. It was 0.0. **Breaking**
 - `search()` returns up to about 250 results. It stopped at about 30, whatever `num` was. An empty
   term raises `ValueError`.

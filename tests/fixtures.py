@@ -73,6 +73,11 @@ def teacher_notes():
     ]
 
 
+def legal_info():
+    address = "1 Example Way\nExample City"
+    return ["Example Corp", ["legal@example.test"], [address], "+10000000002"]
+
+
 def fold(message, keep):
     """Folds all fields after the first ones into one object, as Google often does."""
     tail = enumerate(message[keep:], start=keep + 1)
@@ -109,6 +114,8 @@ def app_record():
         ([69, 1, 0], "developer@example.test"),
         ([69, 0, 5, 2], "https://example.test/"),
         ([69, 2, 0], "Example address"),
+        ([69, 3], "+10000000001"),
+        ([69, 4], legal_info()),
         ([99, 0, 5, 2], "https://example.test/privacy"),
         ([74, 2], permission_groups()),
         ([79, 0, 0, 0], "Tools"),

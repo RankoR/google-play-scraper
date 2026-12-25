@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from google_play_scraper import (
-    AppNotFound, Availability, NetworkError, ParsingError, QuotaExceeded,
+    AppNotFound, Availability, DeveloperLegalInfo, NetworkError, ParsingError, QuotaExceeded,
 )
 from tests.fixtures import app_html, app_record, apps_rpc, fold, html_data, put, rpc, sale_offer
 
@@ -242,10 +242,28 @@ def test_api_levels_can_be_missing(play, slot, target, minimum):
     assert (app.target_sdk, app.min_sdk) == (target, minimum)
 
 
+def test_the_legal_identity_of_the_developer(play):
+    app = app_with(play)
+    assert app.developer_phone == "+10000000001"
+    assert app.developer_legal == DeveloperLegalInfo(
+        name="Example Corp",
+        email="legal@example.test",
+        address="1 Example Way\nExample City",
+        phone="+10000000002",
+    )
+
+
 def test_the_legal_address_stands_in_for_a_missing_contact_address(play):
-    legal = ["Example Corp", None, ["1 Example Way"]]
-    assert app_with(play, ([69, 4], legal)).developer_address == "Example address"
-    assert app_with(play, ([69, 2], None), ([69, 4], legal)).developer_address == "1 Example Way"
+    app = app_with(play, ([69, 2], None), ([69, 3], None))
+    assert app.developer_address == "1 Example Way\nExample City"
+    assert app.developer_phone is None
+
+
+def test_a_developer_with_little_or_no_legal_data(play):
+    app = app_with(play, ([69, 4], ["Example Corp"]))
+    assert app.developer_legal == DeveloperLegalInfo(name="Example Corp")
+    app = app_with(play, ([69, 4], None), ([69, 2], None))
+    assert app.developer_legal is app.developer_address is None
 
 
 @pytest.mark.parametrize(

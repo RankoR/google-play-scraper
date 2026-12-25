@@ -183,3 +183,32 @@ class AppCluster(StrEnum):
     """Group of apps that Google Play shows with an app."""
     SIMILAR = "similar"
     SAME_DEVELOPER = "same_developer"
+
+
+class DeviceType(StrEnum):
+    PHONE = "phone"
+    TABLET = "tablet"
+    WATCH = "watch"
+    CHROMEBOOK = "chromebook"
+    TV = "tv"
+    # A car with Android Automotive.
+    CAR = "car"
+    # A Windows computer with Google Play Games on PC.
+    PC = "pc"
+    # A headset or glasses with Android XR.
+    XR = "xr"
+
+
+class ReviewSentiment(StrEnum):
+    """General opinion of a reviewer, as selected by Google.
+
+    Google leaves many reviews out of both groups, mostly short ones.
+    """
+    POSITIVE = "positive"
+    CRITICAL = "critical"
+
+
+class AnswerChoice(StrEnum):
+    YES = "yes"
+    NO = "no"
+    NOT_SURE = "not_sure"

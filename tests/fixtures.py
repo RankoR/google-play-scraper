@@ -321,6 +321,9 @@ def review_row(review_id="review-1", **changes):
         ([6], 7),
         ([7], ["Example Developer", "Example reply", [1_600_000_001, 0]]),
         ([10], "1.0.0"),
+        ([12, 0], [["vaf_example", [1]], ["vaf_example_scale", None, [4]]]),
+        ([14], [True, False]),
+        ([16], 2),
     ]:
         put(row, path, value)
     for index, value in changes.items():

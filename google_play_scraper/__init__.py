@@ -2,8 +2,8 @@ import logging
 
 from .client import GooglePlayClient
 from .constants import (
-    Age, AppCluster, Availability, Category, Collection, DataCategory, DataPurpose, DataType,
-    Sort, WearOsSupport,
+    Age, AnswerChoice, AppCluster, Availability, Category, Collection, DataCategory, DataPurpose,
+    DataType, DeviceType, ReviewSentiment, Sort, WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
@@ -12,7 +12,7 @@ from .exceptions import (
 from .models import (
     AppDetails, AppOverview, ChartRank, ChildrenAudience, DataSafety, DeclaredData,
     DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
-    Sale, SigningCertificate, SystemRequirement, Tag, TeacherNote,
+    ReviewAnswer, Sale, SigningCertificate, SystemRequirement, Tag, TeacherNote,
 )
 
 # Library version (single-source versioning for packaging)
@@ -23,12 +23,15 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "GooglePlayClient",
+    "AnswerChoice",
     "AppCluster",
     "Category",
     "Collection",
     "DataCategory",
     "DataPurpose",
     "DataType",
+    "DeviceType",
+    "ReviewSentiment",
     "Sort",
     "WearOsSupport",
     "Age",
@@ -52,6 +55,7 @@ __all__ = [
     "PcVersion",
     "PermissionGroup",
     "Review",
+    "ReviewAnswer",
     "Sale",
     "SigningCertificate",
     "SystemRequirement",

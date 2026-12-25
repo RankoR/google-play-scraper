@@ -39,6 +39,9 @@
   empty list. **Breaking**
 - `reviews()` accepts a `num` from 1 to 4500, the most that Google allows, and raises `ValueError`
   otherwise. A larger number gave an empty page without an error. **Breaking**
+- `reviews()` has the filters `score`, `sentiment`, `device_type`, `device_codename`,
+  `app_version_code` and `keyword`. Pairs that Google does not combine raise `ValueError`.
+- New fields `device_type`, `edited`, `answers` and `reply_author` of a review.
 - The `age` of `list()` has an effect: it was sent where Google does not read it. An unknown age
   range raises `ValueError`.
 - New charts `Collection.TOP_NEW_FREE`, `TOP_NEW_PAID` and `TRENDING`, six `Category.FAMILY_*`

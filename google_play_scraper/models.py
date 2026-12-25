@@ -5,7 +5,8 @@ from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
 from .constants import (
-    Age, Availability, Category, DataCategory, DataPurpose, DataType, WearOsSupport,
+    Age, AnswerChoice, Availability, Category, DataCategory, DataPurpose, DataType, DeviceType,
+    WearOsSupport,
 )
 
 
@@ -273,6 +274,18 @@ class AppDetails(AppOverview):
     from_web_page: bool = False
 
 
+class ReviewAnswer(BaseModel):
+    """Answer to a question that Google asks next to a review.
+
+    It is a choice or a rating. Both are `None` when this version does not know it.
+    """
+    # Internal name of the question, which starts with `vaf_`.
+    question: str
+    choice: Optional[AnswerChoice] = None
+    # From 1 to 5.
+    rating: Optional[int] = None
+
+
 class Review(BaseModel):
     id: str
     user_name: str
@@ -285,8 +298,16 @@ class Review(BaseModel):
     text: Optional[str] = None
     reply_date: Optional[datetime] = None
     reply_text: Optional[str] = None
+    reply_author: Optional[str] = None
     version: Optional[str] = None
     thumbs_up: int = 0
+    # `None` also for a device that this version does not know.
+    device_type: Optional[DeviceType] = None
+    # Whether Google marks the review as edited. The mark is not complete: a review
+    # without it can have earlier versions too.
+    edited: bool = False
+    # Answers to the questions that Google asks next to a review.
+    answers: List[ReviewAnswer] = Field(default_factory=list)
 
 
 class Developer(BaseModel):

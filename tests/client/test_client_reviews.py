@@ -2,8 +2,9 @@ from datetime import datetime
 
 import pytest
 
-from google_play_scraper import ParsingError, Sort
+from google_play_scraper import DeviceType, ParsingError, ReviewSentiment, Sort
 from tests.fixtures import fold, review_row, reviews_rpc, rpc
+from tests.play import FakePlay
 
 
 def test_reads_reviews_and_the_token_of_the_next_page(play):
@@ -15,7 +16,13 @@ def test_reads_reviews_and_the_token_of_the_next_page(play):
     assert review.date == datetime.fromtimestamp(1_600_000_000)
     assert review.reply_text == "Example reply"
     assert review.reply_date == datetime.fromtimestamp(1_600_000_001)
+    assert review.reply_author == "Example Developer"
     assert (review.thumbs_up, review.version) == (7, "1.0.0")
+    assert (review.device_type, review.edited) == (DeviceType.TABLET, True)
+    assert [answer.model_dump(exclude_none=True) for answer in review.answers] == [
+        {"question": "vaf_example", "choice": "yes"},
+        {"question": "vaf_example_scale", "rating": 4},
+    ]
 
 
 def test_a_folded_row_reads_the_same(play):
@@ -40,6 +47,7 @@ def test_a_row_with_only_the_required_fields_is_readable(play):
     row = ["review-1", ["Example User"], 1]
     (review,), token = play.answer(reviews_rpc(row, token=None)).reviews("com.example.app")
     assert (review.thumbs_up, review.text, review.date, review.reply_text) == (0, None, None, None)
+    assert (review.device_type, review.edited, review.answers) == (None, False, [])
     assert token is None
 
 
@@ -83,3 +91,106 @@ def test_rejects_other_page_sizes_without_a_request(play, num):
 def test_an_empty_id_is_rejected_without_a_request(play):
     with pytest.raises(ValueError, match="app_id"):
         play.reviews("")
+
+
+@pytest.mark.parametrize(
+    "code, device",
+    [
+        (0, None), (1, "phone"), (2, "tablet"), (3, "watch"), (4, "chromebook"), (5, "tv"),
+        (6, "car"), (7, "pc"), (8, "xr"), (99, None), ([1], None),
+    ],
+)
+def test_reads_the_device_of_the_reviewer(play, code, device):
+    (review,), _ = play.answer(reviews_rpc(review_row(_16=code))).reviews("com.example.app")
+    assert review.device_type == device
+
+
+def test_an_unknown_answer_keeps_its_question(play):
+    answers = [
+        ["vaf_no", [2]], ["vaf_not_sure", [3]], ["vaf_alone"], ["vaf_new_choice", [9]],
+        ["vaf_new_scale", None, [6]], [None, [1]], "x",
+    ]
+    (review,), _ = play.answer(reviews_rpc(review_row(_12=[answers]))).reviews("com.example.app")
+    assert [(answer.question, answer.choice, answer.rating) for answer in review.answers] == [
+        ("vaf_no", "no", None),
+        ("vaf_not_sure", "not_sure", None),
+        ("vaf_alone", None, None),
+        ("vaf_new_choice", None, None),
+        ("vaf_new_scale", None, None),
+    ]
+
+
+def test_only_the_results_for_a_keyword_hold_html(play):
+    body = reviews_rpc(review_row(_4="It&#39;s <b>good</b> &amp; fast"))
+    play.answer(body, body)
+    (found,), _ = play.reviews("com.example.app", keyword="good")
+    (listed,), _ = play.reviews("com.example.app")
+    assert found.text == "It's good & fast"
+    assert listed.text == "It&#39;s <b>good</b> &amp; fast"
+
+
+@pytest.mark.parametrize(
+    "filters, places",
+    [
+        ({}, {}),
+        (
+            {"score": 4, "device_codename": "oriole", "app_version_code": 2_100_000_000},
+            {1: 4, 2: "oriole", 3: 2_100_000_000},
+        ),
+        (
+            {"sentiment": ReviewSentiment.CRITICAL, "device_type": "tablet", "keyword": 'a "word"'},
+            {6: 2, 8: 3, 9: 'a "word"'},
+        ),
+        ({"sentiment": "positive"}, {6: 1}),
+    ],
+)
+def test_sends_the_filters_with_every_page(play, filters, places):
+    play.answer(reviews_rpc(), reviews_rpc())
+    play.reviews("com.example.app", **filters)
+    play.reviews("com.example.app", pagination_token="TOKEN", **filters)
+    for request in play.requests:
+        assert request.calls[0].arguments[2][4] == [places.get(index) for index in range(10)]
+
+
+def test_every_device_type_has_its_number_in_the_filter(play):
+    numbers = {}
+    for device in DeviceType:
+        play.answer(reviews_rpc()).reviews("com.example.app", device_type=device)
+        numbers[device] = play.requests[-1].calls[0].arguments[2][4][8]
+    assert numbers == {
+        "phone": 2, "tablet": 3, "watch": 4, "chromebook": 5, "tv": 6, "car": 7, "pc": 8, "xr": 9,
+    }
+
+
+@pytest.mark.parametrize(
+    "filters, message",
+    [
+        ({"score": 0}, "score"),
+        ({"score": 6}, "score"),
+        ({"sentiment": "neutral"}, "neutral"),
+        ({"device_type": "fridge"}, "fridge"),
+        ({"keyword": " "}, "keyword"),
+        ({"keyword": "word", "country": "de"}, "country us"),
+        ({"device_codename": ""}, "device_codename"),
+        ({"app_version_code": 0}, "app_version_code"),
+        ({"app_version_code": 2**31}, "app_version_code"),
+        ({"keyword": "word", "sort": Sort.RATING}, "Sort.RATING"),
+        ({"keyword": "word", "app_version_code": 1}, "app_version_code"),
+        ({"score": 1, "sentiment": "positive"}, "sentiment"),
+        ({"device_codename": "oriole", "device_type": "phone"}, "device_type"),
+    ],
+)
+def test_filters_that_google_ignores_or_rejects_need_no_request(play, filters, message):
+    with pytest.raises(ValueError, match=message):
+        play.reviews("com.example.app", **filters)
+
+
+def test_a_keyword_works_with_the_country_us_and_any_language(play):
+    play.answer(reviews_rpc()).reviews("com.example.app", "de", "US", keyword="gut")
+    assert play.requests[0].params["hl"] == "de"
+
+
+def test_a_keyword_depends_on_the_default_country_of_the_client():
+    client = FakePlay(use_async=False, country="de")
+    with pytest.raises(ValueError, match="country us"):
+        client.reviews("com.example.app", keyword="gut")

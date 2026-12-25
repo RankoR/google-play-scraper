@@ -2,7 +2,9 @@ from typing import Iterable, List, Optional, TypeVar, Union
 
 import httpx
 
-from .constants import Age, AppCluster, Category, Collection, Sort
+from .constants import (
+    Age, AppCluster, Category, Collection, DeviceType, ReviewSentiment, Sort,
+)
 from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
 from .internal.charts import list_apps
@@ -214,14 +216,52 @@ class GooglePlayClient:
         sort: Sort = Sort.NEWEST,
         num: int = 100,
         pagination_token: str = None,
+        *,
+        score: int = None,
+        sentiment: Union[ReviewSentiment, str] = None,
+        device_type: Union[DeviceType, str] = None,
+        keyword: str = None,
+        device_codename: str = None,
+        app_version_code: int = None,
     ) -> tuple[List[Review], Optional[str]]:
         """Fetches a page of 1 to 4500 reviews and the token of the next page.
 
         The page is empty when the application has no reviews in this language and
         country, and also when there is no such application.
+
+        To continue with a token, pass the same order and the same filters again. The
+        token does not hold the filters: without them the next page is not filtered.
+
+        - `score` keeps the reviews with this number of stars.
+        - `sentiment` keeps the reviews that Google selected as positive or critical. It
+          cannot be combined with `score`.
+        - `device_type` keeps the reviews written on one kind of device.
+        - `device_codename` keeps those written on one model. It is the case-sensitive
+          `Build.DEVICE` of Android, for example `oriole`. It cannot be combined with
+          `device_type`. An unknown one gives an empty page.
+        - `app_version_code` keeps the reviews of one build. It is the `versionCode`;
+          `Review.version` holds the version name.
+        - `keyword` keeps the reviews that contain a word or phrase, in any inflected
+          form. Google searches only in the country `us`, so another one raises
+          `ValueError`; `lang` still selects the reviews. A page can hold fewer than
+          `num` reviews, and Google changes the texts slightly. `score` and `sentiment`
+          can then match an earlier version of an edited review. It cannot be combined
+          with `Sort.RATING` or `app_version_code`.
         """
         return self._run(
-            fetch_reviews(app_id, sort, num, pagination_token, self._locale(lang, country))
+            fetch_reviews(
+                app_id,
+                sort,
+                num,
+                pagination_token,
+                self._locale(lang, country),
+                score=score,
+                sentiment=sentiment,
+                device_type=device_type,
+                keyword=keyword,
+                device_codename=device_codename,
+                app_version_code=app_version_code,
+            )
         )
 
     async def areviews(
@@ -232,9 +272,28 @@ class GooglePlayClient:
         sort: Sort = Sort.NEWEST,
         num: int = 100,
         pagination_token: str = None,
+        *,
+        score: int = None,
+        sentiment: Union[ReviewSentiment, str] = None,
+        device_type: Union[DeviceType, str] = None,
+        keyword: str = None,
+        device_codename: str = None,
+        app_version_code: int = None,
     ) -> tuple[List[Review], Optional[str]]:
         return await self._arun(
-            fetch_reviews(app_id, sort, num, pagination_token, self._locale(lang, country))
+            fetch_reviews(
+                app_id,
+                sort,
+                num,
+                pagination_token,
+                self._locale(lang, country),
+                score=score,
+                sentiment=sentiment,
+                device_type=device_type,
+                keyword=keyword,
+                device_codename=device_codename,
+                app_version_code=app_version_code,
+            )
         )
 
     def suggest(self, term: str, lang: str = None, country: str = None) -> List[str]:

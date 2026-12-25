@@ -304,9 +304,26 @@ class Review(BaseModel):
     # `None` also for a device that this version does not know.
     device_type: Optional[DeviceType] = None
     # Whether Google marks the review as edited. The mark is not complete: a review
-    # without it can have earlier versions too.
+    # without it can have earlier versions too, which `review_history()` finds.
     edited: bool = False
     # Answers to the questions that Google asks next to a review.
+    answers: List[ReviewAnswer] = Field(default_factory=list)
+
+
+class ReviewVersion(BaseModel):
+    """State of a review after its creation or after one of its edits.
+
+    Google sends no replies and no helpful votes with it.
+    """
+    # About half of the histories have a date only for the current version, and a few
+    # not even that.
+    date: Optional[datetime] = None
+    score: int
+    title: Optional[str] = None
+    # `None` for a version that has only a score.
+    text: Optional[str] = None
+    version: Optional[str] = None
+    device_type: Optional[DeviceType] = None
     answers: List[ReviewAnswer] = Field(default_factory=list)
 
 

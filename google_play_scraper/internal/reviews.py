@@ -127,11 +127,16 @@ def fetch_reviews(
 
 def parse_reviews(body: str, marked: bool) -> tuple[List[Review], Optional[str]]:
     data = parse_rpc_response(body, "UsvDTd", "reviews")
+    rows = read_rows(data, "reviews")
+    reviews = [review for row in rows if (review := read_review(row, marked))]
+    return reviews, text(at(data, 1, 1)) if rows else None
+
+
+def read_rows(data: Any, operation: str) -> List[Any]:
     rows = at(data, 0)
     if not isinstance(data, list) or not isinstance(rows, (list, type(None))):
-        raise ParsingError("Unexpected reviews response: no review list")
-    reviews = [review for row in rows or [] if (review := read_review(row, marked))]
-    return reviews, text(at(data, 1, 1)) if rows else None
+        raise ParsingError(f"Unexpected {operation} response: no review list")
+    return rows or []
 
 
 def read_review(row: Any, marked: bool = False) -> Optional[Review]:

@@ -12,10 +12,11 @@ from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.request import Requester
+from .internal.review_history import fetch_review, fetch_review_history
 from .internal.reviews import fetch_reviews
 from .internal.search import search_apps
 from .internal.suggestions import suggest_terms
-from .models import AppDetails, AppOverview, Developer, Review
+from .models import AppDetails, AppOverview, Developer, Review, ReviewVersion
 
 T = TypeVar("T")
 
@@ -294,6 +295,32 @@ class GooglePlayClient:
                 device_codename=device_codename,
                 app_version_code=app_version_code,
             )
+        )
+
+    def review(self, app_id: str, review_id: str) -> Review:
+        """Fetches one review by its ID, in whatever language and country it is.
+
+        Raises `ReviewNotFound` when the app has no such review.
+        """
+        return self._run(fetch_review(app_id, review_id, self._locale(None, None)))
+
+    async def areview(self, app_id: str, review_id: str) -> Review:
+        return await self._arun(fetch_review(app_id, review_id, self._locale(None, None)))
+
+    def review_history(self, app_id: str, review_id: str) -> List[ReviewVersion]:
+        """Fetches every version of a review, newest first.
+
+        The first one is the current version. A review that was never edited has one
+        version. One version does not prove that, because Google keeps no history for
+        some reviews and does not mark every edited one.
+
+        Raises `ReviewNotFound` when the app has no such review.
+        """
+        return self._run(fetch_review_history(app_id, review_id, self._locale(None, None)))
+
+    async def areview_history(self, app_id: str, review_id: str) -> List[ReviewVersion]:
+        return await self._arun(
+            fetch_review_history(app_id, review_id, self._locale(None, None))
         )
 
     def suggest(self, term: str, lang: str = None, country: str = None) -> List[str]:

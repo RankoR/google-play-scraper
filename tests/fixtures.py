@@ -335,5 +335,10 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def review_rpc(*rows):
+    """The answer to a call for one review or for its history."""
+    return rpc("oCPfdb", [list(rows)])
+
+
 def suggestions_rpc(*terms):
     return rpc("IJ4APc", [[[[term] for term in terms]]])

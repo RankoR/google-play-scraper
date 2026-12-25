@@ -7,12 +7,12 @@ from .constants import (
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
-    RpcError,
+    ReviewNotFound, RpcError,
 )
 from .models import (
     AppDetails, AppOverview, ChartRank, ChildrenAudience, DataSafety, DeclaredData,
     DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
-    ReviewAnswer, Sale, SigningCertificate, SystemRequirement, Tag, TeacherNote,
+    ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SystemRequirement, Tag, TeacherNote,
 )
 
 # Library version (single-source versioning for packaging)
@@ -42,6 +42,7 @@ __all__ = [
     "NetworkError",
     "ParsingError",
     "QuotaExceeded",
+    "ReviewNotFound",
     "RpcError",
     "AppDetails",
     "AppOverview",
@@ -56,6 +57,7 @@ __all__ = [
     "PermissionGroup",
     "Review",
     "ReviewAnswer",
+    "ReviewVersion",
     "Sale",
     "SigningCertificate",
     "SystemRequirement",

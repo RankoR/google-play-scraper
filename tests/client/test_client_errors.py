@@ -13,6 +13,7 @@ RPC_METHODS = {
     "developer": (("1000000000000000001",), "Ws7gDc"),
     "developer_apps": (("1000000000000000001",), "MRTdke"),
     "list": ((), "vyAe2"),
+    "review": (("com.example.app", "review-1"), "oCPfdb"),
     "reviews": (("com.example.app",), "UsvDTd"),
     "similar": (("com.example.app",), "ag2B9c"),
     "suggest": (("term",), "IJ4APc"),

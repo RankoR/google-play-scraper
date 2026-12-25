@@ -11,6 +11,10 @@ class AppNotFound(GooglePlayError):
     """
 
 
+class ReviewNotFound(GooglePlayError):
+    """Raised when an application has no review with the given ID."""
+
+
 class QuotaExceeded(GooglePlayError):
     """Raised when Google blocks the request: HTTP status 429 or 503, or a captcha."""
 

@@ -15,6 +15,8 @@
   `AppCluster.SAME_DEVELOPER` for others of the same developer.
 - New methods `developer_apps()` for the applications of a developer, and `developer()` for the
   profile. Both take the numeric ID.
+- New methods `review()` for one review by its ID, and `review_history()` for all its versions. A
+  missing review raises the new `ReviewNotFound`.
 - `app()` uses the same call as `apps()`. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
 - The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,

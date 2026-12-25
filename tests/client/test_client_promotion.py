@@ -2,8 +2,8 @@ import pytest
 
 from google_play_scraper import HttpStatusError, ParsingError, Promotion, RpcError
 from tests.fixtures import (
-    EMPTY_PAGE, card, chart_rpc, cluster, fold, image, next_page_rpc, promotion_rpc, rejected_rpc,
-    rpc, search_section,
+    card, chart_rpc, cluster, fold, image, next_page_rpc, promotion_rpc, rejected_rpc, rpc,
+    search_section,
 )
 
 FIELDS = [[1, 10, 14, 20, 52, 69, 73, 79, 80, 95, 96, 97, 101]]
@@ -74,14 +74,19 @@ def test_drops_duplicates_and_ends_when_a_page_adds_nothing(play):
     play.answer(
         promotion_rpc(plain("com.example.one", token="PAGE_2")),
         next_page_rpc(plain("com.example.one", "com.example.two", token="PAGE_3")),
-        next_page_rpc(plain(token="PAGE_4")),
+        next_page_rpc(plain("com.example.two", token="PAGE_4")),
     )
     assert ids(play.promotion("a")) == ["com.example.one", "com.example.two"]
 
 
-@pytest.mark.parametrize("page", [EMPTY_PAGE, [{"4": [], "5": False}]])
-def test_an_unknown_promotion_is_empty(play, page):
+def test_an_unknown_promotion_is_empty_also_when_its_page_is_folded(play):
+    page = [{"4": [], "5": False, "6": ["TRACKING"]}]
     assert play.answer(rpc("WY8VIe", [None, page])).promotion("promotion_unknown") == []
+
+
+@pytest.mark.parametrize("section", [plain(), search_section([])])
+def test_an_empty_list_of_cards_is_empty(play, section):
+    assert play.answer(promotion_rpc(section)).promotion("a") == []
 
 
 def test_unreadable_cards_are_skipped_when_others_are_readable(play):

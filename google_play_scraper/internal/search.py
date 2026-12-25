@@ -3,11 +3,10 @@
 import logging
 from typing import Any, List, Optional
 
-from .arguments import check_text
+from .arguments import check_num, check_text, read_price
+from .empty import has_only_sections, is_empty_page
 from .extractor import at, items, nonempty, text
-from .listing import (
-    RECORD_SPECS, drop_appended_header, lacks_sections, query_param, read_cards, read_fields,
-)
+from .listing import RECORD_SPECS, drop_appended_header, query_param, read_cards, read_fields
 from .operation import ENDPOINT_FAILURES, HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import ScriptDataParser, parse_rpc_response
@@ -15,8 +14,6 @@ from ..exceptions import ParsingError
 from ..models import AppOverview
 
 logger = logging.getLogger(__name__)
-
-PRICES = {"free": 1, "paid": 2, "all": 0}
 
 # Each page has 50 results, which is the maximum. 12 is the component with the cards.
 PAGE_SPEC = [[8, [50, 50]], None, None, [12]]
@@ -26,9 +23,9 @@ def search_apps(
     term: str, num: int, price: str, locale: Locale
 ) -> Operation[List[AppOverview]]:
     check_text("term", term)
-    if num <= 0:
+    price_code = read_price(price)
+    if check_num(num) <= 0:
         return []
-    price_code = PRICES.get(price, 0)
     try:
         page = parse_search((yield search_request(term, price_code, locale)))
     except ENDPOINT_FAILURES as error:
@@ -55,8 +52,7 @@ def next_page_request(token: str, locale: Locale) -> HttpRequest:
 
 
 def parse_search(body: str) -> AppPage:
-    data = parse_rpc_response(body, "lGYRle", "search")
-    return AppPage([]) if lacks_sections(data, 0) else read_sections(data)
+    return read_sections(parse_rpc_response(body, "lGYRle", "search"))
 
 
 def parse_search_html(html: str) -> AppPage:
@@ -73,7 +69,7 @@ def parse_next_page(body: str) -> AppPage:
 
 
 def read_results(section: Any) -> Optional[List[AppOverview]]:
-    """Reads the ordinary results, which are in field 22."""
+    """Reads the ordinary results, which are in field 23."""
     apps = read_cards(at(section, 22, 0), [0], "search")
     for app in apps or []:
         drop_appended_header(app)
@@ -85,32 +81,39 @@ def page_token(section: Any) -> Optional[str]:
 
 
 def read_sections(answer: Any) -> AppPage:
-    apps = []
+    if is_empty_page(answer, 0):
+        return AppPage([])
+    apps: List[AppOverview] = []
     token = None
-    recognized = notice = unreadable = False
+    no_cards = notice = unreadable = False
     for section in items(answer, 0, 1):
-        # Field 23 holds the featured result, which Play shows above the others.
-        featured = at(section, 23)
+        # Field 24 holds the featured result, which Play shows above the others.
+        featured, results = at(section, 23), at(section, 22)
         if featured is not None:
             app = read_featured(featured)
             if app is None:
                 unreadable = True
                 logger.warning("search: skipping an unreadable featured result")
             else:
-                recognized = True
                 apps.append(app)
-        cards = read_results(section)
-        if cards is not None:
-            recognized = True
+        if results is not None:
+            cards = read_results(section)
+            if cards is None:
+                # Without its cards, the answer would look like one with few results.
+                raise ParsingError("Unexpected search response: no readable results")
+            no_cards = no_cards or not cards
             apps.extend(cards)
             token = token or page_token(section)
-        elif at(section, 22) is not None:
-            # Without its cards, the answer would look like one with few results.
-            raise ParsingError("Unexpected search response: no readable results")
-        # Field 25 is a notice: "No results for...", or "Showing results for..."
-        # above real results. Alone, it does not prove an empty result.
-        notice = notice or at(section, 25) is not None
-    if not recognized and (unreadable or not notice):
+        # Field 26 is a notice: "No results for...", or "Showing results for..." above
+        # real results.
+        if nonempty(at(section, 25, 0, 0, 0, 1)):
+            notice = True
+        elif featured is None and results is None:
+            unreadable = True
+            logger.warning("search: skipping a section in an unknown format")
+    # The website sends a notice alone when nothing was found.
+    is_empty = no_cards or (notice and has_only_sections(answer, 0))
+    if not apps and (unreadable or not is_empty):
         raise ParsingError("Unexpected search response: no recognized results")
     return AppPage(apps, token)
 

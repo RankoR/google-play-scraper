@@ -2,6 +2,7 @@
 
 import asyncio
 
+import httpx
 import pytest
 
 from google_play_scraper import GooglePlayClient
@@ -16,77 +17,105 @@ def client():
     return fake.client
 
 
-def closed(client):
-    """Whether the synchronous and the asynchronous session are closed."""
-    requester = client._requester
-    return requester._session.is_closed, requester._async_session.is_closed
+def assert_works(client):
+    assert client.suggest("term") == ["term"]
+
+
+def assert_closed(client):
+    with pytest.raises(RuntimeError, match="closed"):
+        client.suggest("term")
+
+
+async def assert_works_async(client):
+    assert await client.asuggest("term") == ["term"]
+
+
+async def assert_closed_async(client):
+    with pytest.raises(RuntimeError, match="closed"):
+        await client.asuggest("term")
 
 
 def test_close_leaves_the_asynchronous_methods_working(client):
-    client.suggest("term")
+    assert_works(client)
     client.close()
     client.close()
-    assert closed(client) == (True, False)
-    with pytest.raises(RuntimeError):
-        client.suggest("term")
-    assert asyncio.run(client.asuggest("term")) == ["term"]
+    assert_closed(client)
+    asyncio.run(assert_works_async(client))
 
 
-def test_aclose_closes_both_sessions(client):
+def test_aclose_ends_both_kinds_of_methods(client):
     async def run():
-        client.suggest("term")
-        await client.asuggest("term")
+        assert_works(client)
+        await assert_works_async(client)
         await client.aclose()
         await client.aclose()
-        assert closed(client) == (True, True)
-        with pytest.raises(RuntimeError):
-            await client.asuggest("term")
+        await assert_closed_async(client)
 
     asyncio.run(run())
-    with pytest.raises(RuntimeError):
-        client.suggest("term")
+    assert_closed(client)
+    asyncio.run(assert_closed_async(client))
 
 
 def test_the_two_ways_to_close_can_be_combined(client):
     client.close()
+    # No asynchronous method was in use before.
     asyncio.run(client.aclose())
     client.close()
-    assert closed(client) == (True, True)
+    assert_closed(client)
+    asyncio.run(assert_closed_async(client))
 
 
 def test_aclose_closes_the_synchronous_session_even_if_the_other_one_fails(client, monkeypatch):
-    async def fail():
+    async def fail(_):
         raise RuntimeError("Event loop is closed")
 
-    monkeypatch.setattr(client._requester._async_session, "aclose", fail)
-    with pytest.raises(RuntimeError):
-        asyncio.run(client.aclose())
-    assert closed(client) == (True, False)
+    async def run():
+        await assert_works_async(client)
+        monkeypatch.setattr(httpx.AsyncClient, "aclose", fail)
+        with pytest.raises(RuntimeError, match="Event loop is closed"):
+            await client.aclose()
+
+    asyncio.run(run())
+    assert_closed(client)
 
 
 def test_with_closes_the_client_also_after_an_error(client):
     with pytest.raises(KeyError):
         with client as entered:
             assert entered is client
-            assert client.suggest("term") == ["term"]
+            assert_works(client)
             raise KeyError
-    assert closed(client) == (True, False)
+    assert_closed(client)
+    asyncio.run(assert_works_async(client))
 
 
 def test_async_with_closes_the_client_also_after_an_error(client):
     async def run():
         async with client as entered:
             assert entered is client
-            assert await client.asuggest("term") == ["term"]
+            await assert_works_async(client)
             raise KeyError
 
     with pytest.raises(KeyError):
         asyncio.run(run())
-    assert closed(client) == (True, True)
+    assert_closed(client)
+    asyncio.run(assert_closed_async(client))
 
 
-def test_a_client_closes_the_sessions_that_it_creates():
-    client = GooglePlayClient(verify_ssl=False, proxies={"https": "http://localhost:8001"})
-    asyncio.run(client.aclose())
-    assert client._session.is_closed
-    assert client._async_session.is_closed
+@pytest.mark.parametrize("through", ["nothing", "a proxy"])
+def test_closing_ends_the_connections(local_play, through):
+    proxies = {"https": f"http://127.0.0.1:{local_play.proxy.port}"} if through == "a proxy" else {}
+    client = GooglePlayClient(verify_ssl=False, proxies=proxies)
+
+    async def run():
+        assert_works(client)
+        await assert_works_async(client)
+        assert local_play.open_connections == 2
+        client.close()
+        await assert_works_async(client)
+        assert local_play.open_connections == 1
+        await client.aclose()
+        assert local_play.all_closed()
+
+    asyncio.run(run())
+    assert local_play.connections == 2

@@ -2,11 +2,11 @@
 
 import logging
 from typing import Any, List, Optional, Union
-from urllib.parse import urlsplit
 
-from .arguments import check_app_id
-from .extractor import at, nonempty, text
-from .listing import lacks_sections, read_cards
+from .arguments import check_app_id, check_num
+from .empty import is_empty_page
+from .extractor import at, items, nonempty, text
+from .listing import link_path, read_cards
 from .operation import NOT_FOUND, HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import parse_rpc_response
@@ -27,7 +27,7 @@ def fetch_similar(
 ) -> Operation[List[AppOverview]]:
     check_app_id(app_id)
     cluster = AppCluster(cluster)
-    if num <= 0:
+    if check_num(num) <= 0:
         return []
     page = parse_similar((yield similar_request(app_id, locale)), app_id, cluster)
     return (yield from follow_pages(page, num, "similar", locale))
@@ -76,10 +76,10 @@ def parse_similar(body: str, app_id: str, wanted: AppCluster) -> AppPage:
 
 
 def read_sections(answer: Any, page: int, operation: str) -> List[Any]:
-    if lacks_sections(answer, page):
+    if is_empty_page(answer, page):
         return []
-    sections = at(answer, page, 1)
-    if not isinstance(sections, list) or not sections:
+    sections = items(answer, page, 1)
+    if not sections:
         raise ParsingError(f"Unexpected {operation} response: no clusters")
     return sections
 
@@ -90,8 +90,8 @@ def cluster_kind(section: Any) -> Optional[AppCluster]:
     if name.startswith("similar_apps_"):
         return AppCluster.SIMILAR
     # For a developer with a branded page, the cluster has no name and links to that page.
-    link = text(at(section, 21, 1, 2, 4, 2)) or ""
-    if name.startswith("more_by_") or urlsplit(link).path == "/store/apps/dev":
+    link = at(section, 21, 1, 2, 4, 2)
+    if name.startswith("more_by_") or link_path(link) == "/store/apps/dev":
         return AppCluster.SAME_DEVELOPER
     return None
 

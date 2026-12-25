@@ -1,6 +1,6 @@
 """The complete record of an application, and the requests that return it."""
 
-from typing import Any, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from .compatibility import read_countries, read_pc_version, read_wear_os
 from .data_safety import read_data_safety
@@ -18,8 +18,10 @@ from ..exceptions import AppNotFound, GooglePlayError, ParsingError, RpcError
 from ..models import AppDetails, DescriptionTranslation, DeveloperLegalInfo
 
 
-def read_histogram(data: Any) -> dict[str, int]:
-    return {str(stars): integer(at(data, stars, 1)) or 0 for stars in range(1, 6)}
+def read_histogram(data: Any) -> Optional[Dict[str, int]]:
+    # Google sends a zero for stars that nobody gave.
+    counts = {str(stars): integer(at(data, stars, 1)) for stars in range(1, 6)}
+    return {stars: count for stars, count in counts.items() if count is not None} or None
 
 
 def read_legal_info(legal: Any) -> Optional[DeveloperLegalInfo]:
@@ -38,14 +40,15 @@ def read_availability(status: Any) -> Optional[Availability]:
     if status == []:
         return Availability.UNAVAILABLE
     codes = {1: Availability.PRE_REGISTRATION, 2: Availability.AVAILABLE}
-    return codes.get(integer(at(status, 0)))
+    code = integer(at(status, 0))
+    return None if code is None else codes.get(code)
 
 
 DETAIL_SPECS = {
-    "min_installs": ElementSpec([13, 1]),
-    "max_installs": ElementSpec([13, 2]),
-    "ratings": ElementSpec([51, 2, 1]),
-    "reviews": ElementSpec([51, 3, 1]),
+    "min_installs": ElementSpec([13, 1], integer),
+    "max_installs": ElementSpec([13, 2], integer),
+    "ratings": ElementSpec([51, 2, 1], integer),
+    "reviews": ElementSpec([51, 3, 1], integer),
     "histogram": ElementSpec([51, 1], read_histogram),
     "availability": ElementSpec([18], read_availability),
     "target_sdk": ElementSpec([140, 1, 0, 0, 0], integer),
@@ -53,8 +56,9 @@ DETAIL_SPECS = {
     "countries": ElementSpec([84, 4], read_countries),
     "wear_os": ElementSpec([93], read_wear_os),
     "chart_rank": ElementSpec([58], read_chart_rank),
-    "content_descriptors": ElementSpec([9, 2, 1], nonempty),
-    "interactive_elements": ElementSpec([9, 3, 1], nonempty),
+    # These two are HTML, unlike the rating itself.
+    "content_descriptors": ElementSpec([9, 2, 1], lambda value: plain_text(nonempty(value))),
+    "interactive_elements": ElementSpec([9, 3, 1], lambda value: plain_text(nonempty(value))),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
     "developer_url": ElementSpec([68, 1, 4, 2], store_link),
     "developer_email": ElementSpec([69, 1, 0], text),
@@ -66,6 +70,7 @@ DETAIL_SPECS = {
     "privacy_policy": ElementSpec([99, 0, 5, 2], url),
     "genre_id": ElementSpec([79, 0, 0, 2], text),
     "released": ElementSpec([10, 0], text),
+    "released_at": ElementSpec([10, 1, 0], timestamp),
     "updated": ElementSpec([145, 0, 1, 0], timestamp),
     "version": ElementSpec([140, 0, 0, 0], text),
     "recent_changes": ElementSpec([144, 1, 1], plain_text),
@@ -120,7 +125,7 @@ def parse_app_page(html: str, app_id: str) -> AppDetails:
     payload = ScriptDataParser.parse(html).get("ds:5")
     if payload is None:
         # The texts of the error page are localized, its markup is not.
-        if any(sign in html for sign in ('id="error-section"', "not found", "We're sorry")):
+        if 'id="error-section"' in html:
             raise AppNotFound(f"App not found: {app_id}")
         raise ParsingError(f"Unexpected app response: no data for {app_id}")
     app = parse_record(at(payload, 1, 2), app_id)
@@ -129,6 +134,17 @@ def parse_app_page(html: str, app_id: str) -> AppDetails:
 
 
 def parse_record(record: Any, app_id: str) -> AppDetails:
+    try:
+        return _read_record(record, app_id)
+    except GooglePlayError:
+        raise
+    except Exception as error:
+        raise ParsingError(
+            f"Unexpected app response: cannot read {app_id}: {error!r:.200}"
+        ) from error
+
+
+def _read_record(record: Any, app_id: str) -> AppDetails:
     fields = read_fields(record, {**RECORD_SPECS, **DETAIL_SPECS})
     if fields["title"] is None:
         raise ParsingError(f"Unexpected app response: no title for {app_id}")
@@ -136,7 +152,7 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
     availability = fields["availability"]
     return AppDetails(
         app_id=app_id,
-        available=availability and availability == Availability.AVAILABLE,
+        available=None if availability is None else availability == Availability.AVAILABLE,
         description_translation=read_translation(record),
         # Google leaves out the fields of these two when they do not apply.
         contains_ads=at(record, 48) is not None,

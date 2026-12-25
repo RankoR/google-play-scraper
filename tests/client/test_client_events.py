@@ -1,13 +1,11 @@
-from datetime import datetime
-
 import pytest
 
 from google_play_scraper import HttpStatusError, ParsingError, RpcError
 from tests.fixtures import (
-    EMPTY_PAGE, app_row_rpc, event, event_list_rpc, events_rpc, missing_event, rejected_rpc, rpc,
+    app_row_rpc, empty_rpc, event, event_list_rpc, events_rpc, missing_event, rejected_rpc, rpc,
 )
 
-NO_EVENTS = rpc("ZittHe", [None, EMPTY_PAGE])
+NO_EVENTS = empty_rpc("ZittHe")
 OTHER_PAGE = missing_event("/store/apps/details?id=com.example.app")
 
 
@@ -28,8 +26,7 @@ def test_reads_the_details_of_all_listed_events_with_one_request(play):
         "description": "Example <3 description",
         "image": "https://example.test/event.png",
     }
-    assert first.start == datetime.fromtimestamp(1_600_000_000)
-    assert first.end == datetime.fromtimestamp(1_600_003_600)
+    assert (first.start.timestamp(), first.end.timestamp()) == (1_600_000_000, 1_600_003_600)
     assert (second.id, second.title) == ("42", "Second")
 
     listing, details = play.requests
@@ -103,6 +100,7 @@ def test_an_entry_without_a_readable_link_is_skipped(play, caplog):
         ([rpc("ZittHe", [None, [None, [[{"54": [[]]}]]]])], ParsingError),
         ([event_list_rpc("")], ParsingError),
         ([app_row_rpc("ZittHe", ["moved"])], ParsingError),
+        ([event_list_rpc()], ParsingError),
         ([NO_EVENTS, rejected_rpc("ZittHe", 5)], RpcError),
         ([event_list_rpc("1"), 500], HttpStatusError),
         ([event_list_rpc("1"), events_rpc(5)], RpcError),

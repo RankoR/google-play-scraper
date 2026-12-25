@@ -1,4 +1,5 @@
-from datetime import datetime
+import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -78,7 +79,7 @@ def test_fields_yields_the_numbers_of_all_set_fields():
         (url, "not a link", None),
         (url, "ftp://example.test", None),
         (url, 1, None),
-        (timestamp, 1_600_000_000, datetime.fromtimestamp(1_600_000_000)),
+        (timestamp, 1_600_000_000, datetime(2020, 9, 13, 12, 26, 40, tzinfo=timezone.utc)),
         (timestamp, 0, None),
         (timestamp, None, None),
         (timestamp, "1600000000", None),
@@ -89,6 +90,18 @@ def test_fields_yields_the_numbers_of_all_set_fields():
 )
 def test_converters_return_none_for_unusable_values(convert, value, expected):
     assert convert(value) == expected
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Berlin", "America/New_York"])
+def test_dates_do_not_depend_on_the_time_zone_of_the_computer(monkeypatch, zone):
+    # One o'clock comes twice in Berlin on this day.
+    before, after = 1_729_987_200, 1_729_990_800
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", zone)
+        time.tzset()
+        dates = [timestamp(before).isoformat(), timestamp(after).isoformat()]
+    time.tzset()
+    assert dates == ["2024-10-27T00:00:00+00:00", "2024-10-27T01:00:00+00:00"]
 
 
 def test_url_accepts_web_links():
@@ -102,6 +115,36 @@ def test_plain_text_decodes_entities_and_keeps_line_breaks():
     )
     assert plain_text(markup) == "One\r\nTwo\r\nThree\r\nBold & 'quoted' \"hi\" <tag>"
     assert plain_text("Plain text, 1 < 2 and <3") == "Plain text, 1 < 2 and <3"
+
+
+@pytest.mark.parametrize(
+    "markup, expected",
+    [
+        ("<p>One</p><p>Two</p>", "One\r\nTwo"),
+        ("<div>One<div>Two</div></div>Three", "One\r\nTwo\r\nThree"),
+        ("One<br><h1>Title</h1><b>Two</b> three", "One\r\nTitle\r\nTwo three"),
+        ("List:<ul><li>One</li><li>Two</li></ul>End", "List:\r\nOne\r\nTwo\r\nEnd"),
+        ("One<hr>Two<P>Three &amp; four", "One\r\nTwo\r\nThree & four"),
+        ("<p>One</p> <p>Two</p>", "One \r\nTwo"),
+    ],
+)
+def test_a_block_starts_on_a_new_line(markup, expected):
+    assert plain_text(markup) == expected
+
+
+@pytest.mark.parametrize(
+    "markup, expected",
+    [
+        ("<h3><b>Title</b></h3><br><br><p>One</p>", "Title\r\n\r\nOne"),
+        ("<h3>Title</h3> <br>One", "Title \r\nOne"),
+        ("<ul><br>  <li>One</li><br>  <li>Two</li><br></ul>", "\r\n  One\r\n  Two\r\n"),
+        ("<p>One</p>\n<p>Two</p>\nThree", "One\nTwo\nThree"),
+        ("<div><p></p><p>One</p></div><hr>", "One"),
+        ("One <b>two</b><i>three</i><span>four</span>", "One twothreefour"),
+    ],
+)
+def test_a_block_adds_no_line_break_to_an_existing_one(markup, expected):
+    assert plain_text(markup) == expected
 
 
 def test_an_unusable_first_value_leads_to_the_fallback_path():

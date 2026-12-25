@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
 
-from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
+from pydantic import BaseModel, BeforeValidator, Field, HttpUrl
 from typing_extensions import Annotated
 
 from .constants import (
@@ -10,48 +10,16 @@ from .constants import (
 )
 
 
-# -- Helpers for Validators --
-
-def _coerce_int(v: Any) -> int:
-    if isinstance(v, int):
-        return v
-    if isinstance(v, str):
-        # Handles "5,000,000+" -> 5000000
-        clean = v.replace(",", "").replace("+", "").split(" ")[0]
-        if clean.isdigit():
-            return int(clean)
-    return 0
+def _known_category(value: Any) -> Any:
+    try:
+        return Category(value)
+    except ValueError:
+        return value
 
 
-def _coerce_float(v: Any) -> float:
-    if isinstance(v, (float, int)):
-        return float(v)
-    if isinstance(v, str):
-        try:
-            return float(v.replace(",", "."))
-        except ValueError:
-            pass
-    return 0.0
-
-
-def _coerce_bool(v: Any) -> bool:
-    if isinstance(v, bool):
-        return v
-    if v is None:
-        return False
-    return bool(v)
-
-
-def _coerce_histogram(v: Any) -> Dict[str, int]:
-    if isinstance(v, dict):
-        return v
-    return {str(i): 0 for i in range(1, 6)}
-
-
-CoercedInt = Annotated[int, BeforeValidator(_coerce_int)]
-CoercedFloat = Annotated[float, BeforeValidator(_coerce_float)]
-CoercedBool = Annotated[bool, BeforeValidator(_coerce_bool)]
-CoercedHistogram = Annotated[Dict[str, int], BeforeValidator(_coerce_histogram)]
+# Plain text for a category that this version does not know. Without the validator, the
+# text of a known one would stay text, for example in JSON.
+AnyCategory = Annotated[Union[Category, str], BeforeValidator(_known_category)]
 
 
 class Sale(BaseModel):
@@ -74,9 +42,9 @@ class AppOverview(BaseModel):
     icon: Optional[HttpUrl] = None
     developer: Optional[str] = None
     developer_id: Optional[str] = None
-    score: Optional[CoercedFloat] = None
+    score: Optional[float] = None
     score_text: Optional[str] = None
-    price: Optional[CoercedFloat] = None
+    price: Optional[float] = None
     currency: Optional[str] = None
     price_text: Optional[str] = None
     # Whether the app costs nothing at the moment, also because of a sale.
@@ -182,7 +150,7 @@ class Tag(BaseModel):
     id: Optional[str] = None
     name: str
     # Set when the tag stands for a category.
-    category: Union[Category, str, None] = None
+    category: Optional[AnyCategory] = None
     # Store page with other apps for the tag: a category or a search.
     url: Optional[HttpUrl] = None
 
@@ -217,16 +185,19 @@ class AppDetails(AppOverview):
     # Set when `description` is a machine translation. Google may translate `summary`
     # in the same way, without a mark.
     description_translation: Optional[DescriptionTranslation] = None
-    min_installs: CoercedInt = 0
-    max_installs: CoercedInt = 0
-    ratings: CoercedInt = 0
-    reviews: CoercedInt = 0
-    histogram: CoercedHistogram = Field(default_factory=dict)
+    # `None` in pre-registration, unlike `max_installs`.
+    min_installs: Optional[int] = None
+    max_installs: Optional[int] = None
+    # These three are `None` for an app without ratings.
+    ratings: Optional[int] = None
+    reviews: Optional[int] = None
+    # Number of ratings for each number of stars, from `1` to `5`.
+    histogram: Optional[Dict[str, int]] = None
     # `None` when Google sends no status, or one that this version does not know.
     # `available` is `False` in pre-registration; `availability` tells them apart.
     available: Optional[bool] = None
     availability: Optional[Availability] = None
-    offers_iap: CoercedBool = False
+    offers_iap: bool = False
     contains_ads: Optional[bool] = None
     android_version: Optional[str] = None
     developer_url: Optional[HttpUrl] = None
@@ -238,11 +209,13 @@ class AppDetails(AppOverview):
     developer_legal: Optional[DeveloperLegalInfo] = None
     privacy_policy: Optional[HttpUrl] = None
     genre_id: Optional[str] = None
+    # `None` in pre-registration, and for a few other apps. The text is the localized day
+    # in California, which can be the one before `released_at`.
     released: Optional[str] = None
+    released_at: Optional[datetime] = None
     updated: Optional[datetime] = None
     version: Optional[str] = None
     recent_changes: Optional[str] = None
-    comments: List[str] = Field(default_factory=list)
     # `None` when the developer has not declared anything.
     data_safety: Optional[DataSafety] = None
     # Empty when the app needs none, and for the few that Google sends no list for.
@@ -350,12 +323,12 @@ class SitemapEntry(BaseModel):
 class CategoryInfo(BaseModel):
     """A category in the menu of the store."""
     # Plain text for a category that this version does not know.
-    category: Union[Category, str]
+    category: AnyCategory
     # Localized.
     name: str
     # `Category.GAME` for a category of games, and `Category.FAMILY` for a theme of the
     # kids category.
-    parent: Union[Category, str, None] = None
+    parent: Optional[AnyCategory] = None
 
 
 class HomeRow(BaseModel):

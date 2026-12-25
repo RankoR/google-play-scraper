@@ -2,11 +2,12 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Any, List, Optional, Union
+from typing import Any, List, Optional, Set, Union
 
-from .arguments import AGE_CODES
-from .extractor import at, nonempty
-from .listing import lacks_sections, read_cards, store_link
+from .arguments import check_num, check_text, read_age
+from .empty import has_only_sections, is_empty_page
+from .extractor import at, items, nonempty
+from .listing import read_cards, store_link
 from .operation import HttpRequest, Locale, Operation, rpc_request
 from .parser import parse_rpc_response
 from ..constants import Age, Category, DeviceType
@@ -34,7 +35,7 @@ MAX_EMPTY_PAGES = 3
 @dataclass(frozen=True)
 class HomePage:
     rows: List[HomeRow]
-    # Whether the page has rows in an unknown format, which `rows` lacks.
+    # Whether the page has something in an unknown format, which `rows` lacks.
     unreadable: bool
     token: Optional[str]
 
@@ -46,16 +47,18 @@ def fetch_home(
     num: int,
     locale: Locale,
 ) -> Operation[List[HomeRow]]:
+    check_text("category", category)
+    check_num(num)
     device = DeviceType(device)
-    age_code = AGE_CODES[Age(age)] if age else None
-    if age and (device != DeviceType.PHONE or category != Category.FAMILY):
+    age_code = read_age(age)
+    if age_code is not None and (device != DeviceType.PHONE or category != Category.FAMILY):
         raise ValueError("age works only with Category.FAMILY on the page for phones")
     homes = {DeviceType.PC: [Category.GAME]}.get(device, [Category.APPLICATION, Category.GAME])
     if device != DeviceType.PHONE and category not in homes:
         raise ValueError(f"the device type {device} has only the pages {', '.join(homes)}")
 
     rows: List[HomeRow] = []
-    tokens = {None}
+    tokens: Set[str] = set()
     token = None
     unreadable = False
     empty_pages = 0
@@ -70,6 +73,8 @@ def fetch_home(
             break
         if token in tokens or empty_pages == MAX_EMPTY_PAGES:
             logger.warning("home: stopping after a repeated page token or pages without rows")
+            # Pages that never lead to a row are no known form of an empty list.
+            unreadable = True
             break
         tokens.add(token)
     if unreadable and not rows:
@@ -102,8 +107,11 @@ def home_request(
 
 def parse_home(body: str, rpc_id: str) -> HomePage:
     data = parse_rpc_response(body, rpc_id, "home")
-    sections = [] if lacks_sections(data, 0) else at(data, 0, 1)
-    if not isinstance(sections, list):
+    token = nonempty(at(data, 0, 3, 1))
+    if is_empty_page(data, 0, token):
+        return HomePage([], False, token)
+    sections = items(data, 0, 1)
+    if not sections:
         raise ParsingError("Unexpected home response: no list of rows")
     rows = []
     unreadable = False
@@ -111,11 +119,13 @@ def parse_home(body: str, rpc_id: str) -> HomePage:
         row = read_row(section)
         if row:
             rows.append(row)
-        # Field 28 only links the charts, which `list` reads.
-        elif at(section, 27) is None:
+        # Field 28 only links the charts, which `list` reads. Some pages have nothing else.
+        elif nonempty(at(section, 27, 3)) is None:
             unreadable = True
             logger.warning("home: skipping a row in an unknown format")
-    return HomePage(rows, unreadable, nonempty(at(data, 0, 3, 1)))
+    if not rows and not has_only_sections(data, 0, token):
+        unreadable = True
+    return HomePage(rows, unreadable, token)
 
 
 def read_row(section: Any) -> Optional[HomeRow]:

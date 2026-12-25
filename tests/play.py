@@ -3,7 +3,7 @@
 import asyncio
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Mapping
 from urllib.parse import parse_qs
 
 import httpx
@@ -24,6 +24,7 @@ class SentRequest:
     path: str
     params: dict[str, str]
     body: bytes
+    headers: Mapping[str, str]
 
     @property
     def calls(self) -> list[RpcCall]:
@@ -39,7 +40,13 @@ class FakePlay:
     An answer is a body (`str` or `bytes`), an HTTP status (`int`), a whole
     `httpx.Response`, or an exception to raise in place of an answer.
     `respond_with` takes a function instead, for answers that depend on the request.
+
+    The client is a real one. Its requests arrive here in place of the network, because
+    the fixture `fake_network` replaces the last step of the transports of `httpx`.
     """
+
+    # All of the running test.
+    instances: list["FakePlay"] = []
 
     def __init__(self, use_async: bool, **client_options: Any):
         self.use_async = use_async
@@ -48,9 +55,7 @@ class FakePlay:
         self._responder = None
         # Loading the certificates takes longer than a whole test and is not needed here.
         self.client = GooglePlayClient(**{"verify_ssl": False, **client_options})
-        transport = httpx.MockTransport(self._handle)
-        self.client._requester._session = httpx.Client(transport=transport)
-        self.client._requester._async_session = httpx.AsyncClient(transport=transport)
+        self.instances.append(self)
 
     def answer(self, *answers: Any) -> "FakePlay":
         self._answers.extend(answers)
@@ -73,9 +78,31 @@ class FakePlay:
     def assert_all_answers_used(self) -> None:
         assert not self._answers, f"unused scripted answers: {len(self._answers)}"
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
+    @classmethod
+    def handle(cls, transport: Any, request: httpx.Request) -> httpx.Response:
+        """Answers a request that a client sends through a transport of `httpx`."""
+        for play in cls.instances:
+            if play._owns(transport):
+                return play._answer(request)
+        raise AssertionError("Real HTTP requests are forbidden in tests. Use FakePlay.")
+
+    def _owns(self, transport: Any) -> bool:
+        requester = self.client._requester
+        sessions = [session for session, _ in list(requester._async_sessions.values())]
+        return any(
+            transport is used
+            for session in [requester._session, *sessions]
+            for used in [session._transport, *session._mounts.values()]
+        )
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        assert request.url.copy_with(path="/", query=None) == "https://play.google.com/"
         sent = SentRequest(
-            request.method, request.url.path, dict(request.url.params), request.content
+            request.method,
+            request.url.path,
+            dict(request.url.params),
+            request.content,
+            request.headers,
         )
         self.requests.append(sent)
         if self._responder:

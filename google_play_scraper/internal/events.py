@@ -2,12 +2,11 @@
 
 import logging
 from typing import Any, List, Optional
-from urllib.parse import urlsplit
 
 from .app_rows import parse_row, row_request
 from .arguments import check_app_id
 from .extractor import ElementSpec, at, extract_from_spec, nonempty, text, timestamp, url
-from .listing import store_link
+from .listing import link_path, store_link
 from .operation import HttpRequest, Locale, Operation, rpc_batch_request
 from .parser import parse_rpc_batch
 from ..constants import AppEventKind
@@ -58,7 +57,7 @@ def events_request(event_ids: List[str], locale: Locale) -> HttpRequest:
 def parse_event_ids(body: str) -> List[str]:
     entries = parse_row(body, "ZittHe", "events")
     # The list names an event only in the link to its page.
-    links = [urlsplit(text(at(entry, 7, 4, 2)) or "").path for entry in entries]
+    links = [link_path(at(entry, 7, 4, 2)) for entry in entries]
     found = [link.removeprefix(EVENT_PATH) for link in links if link.startswith(EVENT_PATH)]
     event_ids = [event_id for event_id in found if event_id]
     if len(event_ids) < len(entries):
@@ -100,4 +99,7 @@ def read_event(answer: Any, event_id: str) -> Optional[AppEvent]:
         if at(answer, 1, 4, 2) == f"{EVENT_PATH}notfound":
             return None
         raise ParsingError("Unexpected events response: no event with a title")
-    return AppEvent(id=event_id, url=store_link(EVENT_PATH + event_id), **fields)
+    page = store_link(EVENT_PATH + event_id)
+    if page is None:
+        raise ParsingError("Unexpected events response: no valid ID")
+    return AppEvent(id=event_id, url=page, **fields)

@@ -2,7 +2,9 @@
 
 from typing import List, Optional
 
-from .arguments import check_developer_id
+from pydantic import HttpUrl
+
+from .arguments import check_developer_id, check_num
 from .clusters import PAGE_SPEC, follow_pages, read_cluster, read_sections
 from .extractor import ElementSpec, at, extract_from_spec, nonempty, plain_text, url
 from .listing import BASE_URL
@@ -31,7 +33,7 @@ def fetch_developer_apps(
     developer_id: str, num: int, locale: Locale
 ) -> Operation[List[AppOverview]]:
     check_developer_id(developer_id)
-    if num <= 0:
+    if check_num(num) <= 0:
         return []
     page = parse_developer_apps((yield developer_apps_request(developer_id, locale)))
     return (yield from follow_pages(page, num, "developer_apps", locale))
@@ -73,6 +75,6 @@ def parse_developer(body: str, developer_id: str) -> Optional[Developer]:
         raise ParsingError("Unexpected developer response: no name")
     return Developer(
         developer_id=developer_id,
-        store_url=f"{BASE_URL}/store/apps/dev?id={developer_id}",
+        store_url=HttpUrl(f"{BASE_URL}/store/apps/dev?id={developer_id}"),
         **fields,
     )

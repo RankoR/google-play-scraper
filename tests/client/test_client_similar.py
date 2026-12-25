@@ -2,7 +2,7 @@ import pytest
 
 from google_play_scraper import AppCluster, AppNotFound, HttpStatusError, ParsingError, RpcError
 from tests.fixtures import (
-    EMPTY_PAGE, card, chart_rpc, cluster, fold, next_page_rpc, put, rejected_rpc, rpc,
+    card, chart_rpc, cluster, empty_rpc, fold, next_page_rpc, put, rejected_rpc, rpc,
     similar_cluster, similar_rpc,
 )
 
@@ -14,7 +14,7 @@ def ids(apps):
 
 
 def test_sends_the_application_and_the_locale(play):
-    play.answer(similar_rpc(similar_cluster()))
+    play.answer(empty_rpc("ag2B9c"))
     assert play.similar("com.example.app", lang="pt", country="br") == []
     (request,) = play.requests
     assert request.params == {"rpcids": "ag2B9c", "hl": "pt", "gl": "br"}
@@ -40,7 +40,8 @@ def test_the_groups_are_told_apart_by_name_or_link(play, developer):
 
 
 def test_the_cards_read_like_those_of_a_chart(play):
-    play.answer(similar_rpc(similar_cluster("com.example.one")), chart_rpc([card("com.example.one")]))
+    app_id = "com.example.one"
+    play.answer(similar_rpc(similar_cluster(app_id)), chart_rpc([card(app_id)]))
     assert play.similar("com.example.app") == play.list()
 
 
@@ -86,12 +87,13 @@ def test_a_failed_next_page_is_an_error(play, answer, error):
         play.similar("com.example.app")
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [rpc("ag2B9c", [None, EMPTY_PAGE]), similar_rpc(similar_cluster("com.example.one"))],
-)
-def test_a_missing_group_is_empty(play, answer):
-    assert play.answer(answer).similar("com.example.app", AppCluster.SAME_DEVELOPER) == []
+def test_a_missing_group_is_empty(play):
+    play.answer(similar_rpc(similar_cluster("com.example.one")))
+    assert play.similar("com.example.app", AppCluster.SAME_DEVELOPER) == []
+
+
+def test_a_group_with_an_empty_list_of_cards_is_empty(play):
+    assert play.answer(similar_rpc(similar_cluster())).similar("com.example.app") == []
 
 
 def test_a_missing_application(play):

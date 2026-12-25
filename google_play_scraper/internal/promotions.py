@@ -2,9 +2,10 @@
 
 from typing import Any, List, Union
 
-from .arguments import check_text
+from .arguments import check_num, check_text
+from .empty import is_empty_page
 from .extractor import at, nonempty
-from .listing import drop_appended_header, lacks_sections, read_cards
+from .listing import drop_appended_header, read_cards
 from .operation import HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import parse_rpc_response
@@ -39,7 +40,7 @@ def fetch_promotion(
     promotion: Union[Promotion, str], num: int, locale: Locale
 ) -> Operation[List[AppOverview]]:
     check_text("promotion", promotion)
-    if num <= 0:
+    if check_num(num) <= 0:
         return []
     arguments = [[None, PAGE_SPEC, [[promotion, 2]]], [1]]
     page = parse_promotion((yield rpc_request("WY8VIe", arguments, locale)))
@@ -57,7 +58,7 @@ def next_page_request(token: str, locale: Locale) -> HttpRequest:
 def parse_promotion(body: str) -> AppPage:
     data = parse_rpc_response(body, "WY8VIe", "promotion")
     # This is also the answer for an unknown promotion.
-    if lacks_sections(data, 1):
+    if is_empty_page(data, 1):
         return AppPage([])
     return read_section(at(data, 1, 1, 0))
 

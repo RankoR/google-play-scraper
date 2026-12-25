@@ -1,7 +1,7 @@
 import pytest
 
 from google_play_scraper import Age, Category, Collection, ParsingError
-from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, image, put, rpc, sale_offer
+from tests.fixtures import card, chart_rpc, empty_rpc, fold, image, put, rpc, sale_offer
 
 
 def test_reads_the_cards(play):
@@ -58,7 +58,7 @@ def test_a_folded_card_reads_the_same(play):
 
 
 def test_sends_the_chart_and_the_locale(play):
-    play.answer(chart_rpc([]))
+    play.answer(empty_rpc("vyAe2"))
     play.list(Collection.TOP_PAID, Category.TOOLS, num=7, lang="pt", country="br")
     (request,) = play.requests
     assert (request.method, request.path) == ("POST", "/_/PlayStoreUi/data/batchexecute")
@@ -81,7 +81,7 @@ def test_the_new_charts_and_categories_have_the_values_of_google():
 
 
 def test_sends_plain_values_for_the_chart(play):
-    play.answer(chart_rpc([])).list("topselling_new_chart", "NEW_CATEGORY")
+    play.answer(empty_rpc("vyAe2")).list("topselling_new_chart", "NEW_CATEGORY")
     assert play.requests[0].calls[0].arguments[0][2] == [2, "topselling_new_chart", "NEW_CATEGORY"]
 
 
@@ -90,7 +90,7 @@ def test_sends_plain_values_for_the_chart(play):
     [(Age.FIVE_UNDER, 2), (Age.SIX_EIGHT, 3), (Age.NINE_UP, 4), ("AGE_RANGE2", 3)],
 )
 def test_sends_the_age_range_inside_the_call(play, age, code):
-    play.answer(chart_rpc([])).list(category=Category.FAMILY, age=age)
+    play.answer(empty_rpc("vyAe2")).list(category=Category.FAMILY, age=age)
     (request,) = play.requests
     assert "age" not in request.params
     assert request.calls[0].arguments[0][2] == [2, "topselling_free", "FAMILY", code]
@@ -112,9 +112,8 @@ def test_skips_a_card_without_an_id_or_a_title(play, caplog):
     assert len(caplog.records) == 3
 
 
-@pytest.mark.parametrize("answer", [[EMPTY_PAGE]])
-def test_an_empty_chart_has_no_applications(play, answer):
-    assert play.answer(rpc("vyAe2", answer)).list() == []
+def test_a_chart_with_an_empty_list_of_cards_is_empty(play):
+    assert play.answer(chart_rpc([])).list() == []
 
 
 @pytest.mark.parametrize(

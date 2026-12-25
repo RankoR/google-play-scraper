@@ -37,7 +37,7 @@ def test_a_category_without_an_id_or_a_name_is_skipped(play, caplog):
         menu_link("/store/apps/category/WEATHER", "Weather"),
     ]
     assert rows(play.answer(menu(*links)).categories()) == [("WEATHER", "Weather", None)]
-    assert len(caplog.records) == 2
+    assert len(caplog.records) == 3
 
 
 def test_the_glasses_are_a_known_category(play):
@@ -45,6 +45,30 @@ def test_the_glasses_are_a_known_category(play):
     (info,) = play.answer(answer).categories()
     assert info.category is Category.AI_GLASSES
     assert (info.name, info.parent) == ("Glasses", None)
+
+
+def test_an_unreadable_heading_costs_only_the_parent(play, caplog):
+    links = [menu_link("/store/apps/category/GAME_ACTION", "Action")]
+    sections = [[5, [None, "Games"], "Games", links]]
+    play.answer(rpc("KT5WVe", [[None, [[2, None, "Categories", sections]]]]))
+    assert rows(play.categories()) == [("GAME_ACTION", "Action", None)]
+    assert len(caplog.records) == 1
+
+
+def test_a_section_can_have_only_links_to_other_pages(play):
+    ages = [menu_link("/store/apps/category/FAMILY?age=AGE_RANGE1", "Ages up to 5")]
+    sections = [[5, ["/store/apps/category/FAMILY", "Kids"], "Kids", ages]]
+    play.answer(rpc("KT5WVe", [[None, [[2, None, "Categories", sections]]]]))
+    assert rows(play.categories()) == [("FAMILY", "Kids", None)]
+
+
+@pytest.mark.parametrize("links", [None, [], [[None, *menu_link("/store/apps/category/X", "X")]]])
+def test_a_section_without_readable_links_is_an_error(play, links):
+    good = [5, None, None, [menu_link("/store/apps/category/WEATHER", "Weather")]]
+    games = [5, ["/store/apps/category/GAME", "Games"], "Games", links]
+    play.answer(rpc("KT5WVe", [[None, [[2, None, "Categories", [good, games]]]]]))
+    with pytest.raises(ParsingError):
+        play.categories()
 
 
 @pytest.mark.parametrize(

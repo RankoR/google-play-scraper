@@ -38,6 +38,26 @@ def test_a_windows_build_has_requirements():
     )
 
 
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Graphics card:", "Graphics card"),
+        ("Carte graphique\N{NO-BREAK SPACE}:", "Carte graphique"),
+        ("Notes supplémentaires :", "Notes supplémentaires"),
+        ("显卡\N{FULLWIDTH COLON}", "显卡"),
+        ("DirectX: 12", "DirectX: 12"),
+        (" : ", None),
+        (" ", None),
+    ],
+)
+def test_the_name_of_a_requirement_has_no_colon_in_any_language(name, expected):
+    record = []
+    put(record, [154], [[None, []]])
+    put(record, [186, 0], [[name, "Example value"]])
+    (requirement,) = read_pc_version(record).requirements
+    assert requirement == SystemRequirement(name=expected, value="Example value")
+
+
 def test_an_android_version_can_run_on_computers():
     record = []
     put(record, [154], [[None, []]])

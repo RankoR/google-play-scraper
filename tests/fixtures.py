@@ -229,12 +229,6 @@ def featured_section(record, app_id="com.example.featured", link_id=None):
     return section
 
 
-def notice_section(text="No results for example"):
-    section = []
-    put(section, [25], [[[None, text], None, 1]])
-    return section
-
-
 def search_html(*sections):
     return html_data(ds4=[[None, list(sections)], ["TRACKING"]])
 
@@ -467,3 +461,44 @@ def review_rpc(*rows):
 
 def suggestions_rpc(*terms):
     return rpc("IJ4APc", [[[[term] for term in terms]]])
+
+
+# Google adds these numbers to some answers: how long a browser may keep them.
+LIFETIME = [[None, [[1800], None, [72000]]]]
+
+# What each call answers when there is nothing, in the exact form of Google. Their page is
+# empty, and the only texts in them are for the statistics of Google.
+EMPTY_ANSWERS = {
+    "vyAe2": [EMPTY_PAGE],
+    "lGYRle": [EMPTY_PAGE, ["TRACKING"], None, []],
+    "ag2B9c": [None, EMPTY_PAGE],
+    "MRTdke": [EMPTY_PAGE],
+    "WY8VIe": [None, EMPTY_PAGE],
+    "w3QCWb": [[None, None, None, [], True, ["TRACKING"]]],
+    "di6f4": [EMPTY_PAGE],
+    "ZittHe": [None, EMPTY_PAGE],
+    "yowZ5": [None, EMPTY_PAGE],
+    "IJ4APc": [[None, ["TRACKING"], LIFETIME]],
+    "UsvDTd": [],
+    "oCPfdb": [None, None, LIFETIME],
+}
+
+
+def empty_rpc(rpc_id):
+    return rpc(rpc_id, EMPTY_ANSWERS[rpc_id])
+
+
+def pageless_rpc(token, rpc_id="w3QCWb"):
+    """A page of a store without rows, which only leads to the next page."""
+    return rpc(rpc_id, [[None, None, None, [None, token], False, ["TRACKING"]]])
+
+
+def notices(*texts):
+    """A search section with messages, such as `No results for example`."""
+    return put([], [25], [[[[None, text], None, 1] for text in texts]])
+
+
+def no_results_html(*sections):
+    """The search page of the website for a term without results."""
+    page = [None, list(sections), None, [], 0, ["TRACKING"]]
+    return html_data(ds4=[page, ["TRACKING"], None, []])

@@ -11,11 +11,12 @@ transfer, so paging and fallbacks behave the same in both clients.
 import json
 from collections.abc import Generator
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, TypeVar
+from typing import Any, Callable, Dict, List, TypeVar
 
-from ..exceptions import HttpStatusError, ParsingError, RpcError
+from ..exceptions import GooglePlayError, HttpStatusError, ParsingError, RpcError
 
 T = TypeVar("T")
+Outcome = TypeVar("Outcome")
 
 # Google Play refused or changed one call, so another way may still give the data.
 # After a rate limit or without a connection, more requests make no sense.
@@ -36,18 +37,27 @@ class HttpRequest:
     path: str
     params: Dict[str, Any]
     data: Any = None
-    headers: Optional[Dict[str, str]] = None
-    # Whether the answer depends on the language and the country.
-    localized: bool = True
 
 
 Operation = Generator[HttpRequest, str, T]
 
 
-def rpc_request(
-    rpc_id: str, arguments: Any, locale: Locale, params: Optional[Dict[str, str]] = None
-) -> HttpRequest:
-    return _rpc_request(rpc_id, {"generic": arguments}, {**locale, **(params or {})})
+def resume(step: Callable[[Outcome], HttpRequest], outcome: Outcome) -> HttpRequest:
+    """Continues an operation with the outcome of its request, through `send` or `throw`.
+
+    An operation checks its arguments before its first request, so any other error after
+    it means that the answer is not as expected.
+    """
+    try:
+        return step(outcome)
+    except (StopIteration, GooglePlayError):
+        raise
+    except Exception as error:
+        raise ParsingError(f"Unexpected response: {type(error).__name__}: {error}") from error
+
+
+def rpc_request(rpc_id: str, arguments: Any, locale: Locale) -> HttpRequest:
+    return _rpc_request(rpc_id, {"generic": arguments}, locale)
 
 
 def rpc_batch_request(rpc_id: str, calls: List[Any], locale: Locale) -> HttpRequest:

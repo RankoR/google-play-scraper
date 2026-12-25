@@ -4,43 +4,46 @@ on:
   push:
     branches: [ master ]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 # A new push to a pull request ends the older run. Runs on master are never cancelled.
+# When a release calls this, both values are those of the release, so it is not cancelled either.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Python ${{ matrix.python-version }} with ${{ matrix.dependencies }} dependencies
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest ]
         python-version: [ "3.11", "3.12", "3.13", "3.14", "3.15" ]
+        dependencies: [ pinned ]
+        include:
+          # The lower bounds in pyproject.toml.
+          - python-version: "3.11"
+            dependencies: lowest
+            requirements: httpx==0.27.0 pydantic==2.0
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
 
-      - name: Install dependencies
+      - name: Install the package and the tools
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          # Install the package itself (editable for local import)
-          pip install -e .
-          # Test tools
-          pip install pytest pytest-cov
+          python -m pip install -e . --group dev ${{ matrix.requirements || '-r requirements.txt' }}
 
       - name: Run tests
         env:
@@ -53,11 +56,40 @@ jobs:
             --cov-report=html
 
       - name: Upload coverage report (artifact)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
-          name: coverage-${{ matrix.python-version }}-${{ matrix.os }}
+          name: coverage-${{ matrix.python-version }}-${{ matrix.dependencies }}
           path: |
             coverage.xml
             htmlcov
           if-no-files-found: warn
+
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: 'pip'
+
+      - name: Install the package and the tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install . --group dev -r requirements.txt
+
+      - name: Check the package
+        run: mypy
+
+      # Outside of the source tree mypy reads the types of the installed package, as for a user.
+      - name: Check a program of a user
+        run: |
+          cp tests/typing/user_program.py "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          mypy --strict user_program.py

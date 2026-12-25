@@ -15,13 +15,13 @@ async def amain():
         result = await client.aapp(app_id)
 
         # Pretty print the Pydantic model
-        print(result.model_dump_json(indent=2, exclude={"description_html", "comments"}))
+        print(result.model_dump_json(indent=2, exclude={"description_html"}))
 
         print("\n-------------------")
         print(f"Title:       {result.title}")
         print(f"Developer:   {result.developer}")
         print(f"Score:       {result.score}")
-        print(f"Installs:    {result.min_installs}+")
+        print(f"Installs:    {result.installs}")
         print(f"Updated:     {result.updated}")
 
     except AppNotFound:

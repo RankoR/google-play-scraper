@@ -61,8 +61,10 @@ def _labelled(value: Any) -> List[list]:
 
     An entry starts with its name and a list, which can be missing.
     """
-    if not isinstance(value, list):
+    if not isinstance(value, list) or not value:
         return []
-    if len(value) > 1 and isinstance(value[0], str) and isinstance(value[1], (list, type(None))):
+    has_name = isinstance(at(value, 0), str) and isinstance(at(value, 1), (list, type(None)))
+    # A list with one text holds a reason, not a name.
+    if has_name and (len(value) > 1 or isinstance(value[-1], dict)):
         return [value]
-    return [entry for child in value for entry in _labelled(child)]
+    return [entry for _, child in fields(value) for entry in _labelled(child)]

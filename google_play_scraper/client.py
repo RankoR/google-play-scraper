@@ -14,7 +14,7 @@ from .internal.developers import fetch_developer, fetch_developer_apps
 from .internal.devices import fetch_device_details
 from .internal.events import fetch_events
 from .internal.home import fetch_home
-from .internal.operation import HttpRequest, Locale, Operation
+from .internal.operation import HttpRequest, Locale, Operation, resume
 from .internal.promotions import fetch_promotion
 from .internal.request import Requester
 from .internal.review_history import fetch_review, fetch_review_history
@@ -130,9 +130,9 @@ class GooglePlayClient:
                 try:
                     body = self._send(request)
                 except GooglePlayError as error:
-                    request = operation.throw(error)
+                    request = resume(operation.throw, error)
                 else:
-                    request = operation.send(body)
+                    request = resume(operation.send, body)
         except StopIteration as stop:
             return stop.value
 
@@ -143,9 +143,9 @@ class GooglePlayClient:
                 try:
                     body = await self._asend(request)
                 except GooglePlayError as error:
-                    request = operation.throw(error)
+                    request = resume(operation.throw, error)
                 else:
-                    request = operation.send(body)
+                    request = resume(operation.send, body)
         except StopIteration as stop:
             return stop.value
 

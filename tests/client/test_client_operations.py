@@ -4,7 +4,7 @@ import inspect
 import httpx
 import pytest
 
-from google_play_scraper import GooglePlayClient, GooglePlayError
+from google_play_scraper import GooglePlayClient, GooglePlayError, HttpStatusError, ParsingError
 from google_play_scraper.internal.operation import HttpRequest
 
 
@@ -61,6 +61,45 @@ def test_an_operation_without_requests_returns_at_once(play):
     assert run(play, operation()) == "done"
 
 
+@pytest.mark.parametrize("answer", ["an answer", 404])
+def test_an_unexpected_error_after_an_answer_is_a_parsing_error(play, answer):
+    def operation():
+        try:
+            yield get("/one")
+        except HttpStatusError:
+            pass
+        return [][1]
+
+    play.answer(answer)
+    with pytest.raises(ParsingError, match="IndexError: list index out of range") as caught:
+        run(play, operation())
+    assert isinstance(caught.value.__cause__, IndexError)
+
+
+def test_the_errors_of_the_library_stay_what_they_are(play):
+    error = GooglePlayError("of the library")
+
+    def operation():
+        yield get("/one")
+        raise error
+
+    play.answer("an answer")
+    with pytest.raises(GooglePlayError) as caught:
+        run(play, operation())
+    assert caught.value is error
+
+
+@pytest.mark.parametrize("error", [ValueError("an argument"), TypeError("an argument")])
+def test_an_error_before_the_first_request_stays_what_it_is(play, error):
+    def operation():
+        raise error
+        yield
+
+    with pytest.raises(type(error)) as caught:
+        run(play, operation())
+    assert caught.value is error
+
+
 def test_every_method_has_an_asynchronous_twin_with_the_same_parameters():
     public = {
         name: method
@@ -74,5 +113,8 @@ def test_every_method_has_an_asynchronous_twin_with_the_same_parameters():
 
 
 def test_the_network_is_blocked_in_tests():
+    client = GooglePlayClient(verify_ssl=False)
     with pytest.raises(AssertionError, match="forbidden in tests"):
-        GooglePlayClient(verify_ssl=False).suggest("term")
+        client.suggest("term")
+    with pytest.raises(AssertionError, match="forbidden in tests"):
+        asyncio.run(client.asuggest("term"))

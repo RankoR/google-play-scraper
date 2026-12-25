@@ -1,6 +1,7 @@
 """Failures that every method reports in the same way."""
 
 import asyncio
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -101,6 +102,16 @@ def test_a_redirect_to_an_invalid_address_is_a_network_error(play):
         play.suggest("term")
 
 
+def assert_throttled(start, times):
+    """Checks that no request came before its turn, at 20 requests per second.
+
+    Counted from the start, because a request that is sent late shortens the next gap.
+    """
+    assert all(
+        moment - start > number * 0.05 - 0.005 for number, moment in enumerate(sorted(times))
+    )
+
+
 @pytest.mark.parametrize("use_async", [False, True])
 def test_throttled_requests_keep_their_distance(use_async):
     play = FakePlay(use_async, throttle_requests_per_second=20)
@@ -111,6 +122,7 @@ def test_throttled_requests_keep_their_distance(use_async):
         return suggestions_rpc("term")
 
     play.respond_with(respond)
+    start = time.monotonic()
     # One event loop for all requests, as in an application.
     if use_async:
         async def ask():
@@ -120,8 +132,8 @@ def test_throttled_requests_keep_their_distance(use_async):
     else:
         for _ in range(3):
             play.client.suggest("term")
-    # A bit less than 1/20 s, because the clocks have different resolutions.
-    assert all(later - earlier > 0.045 for earlier, later in zip(times, times[1:]))
+    assert len(times) == 3
+    assert_throttled(start, times)
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["threads", "asyncio"])
@@ -143,7 +155,76 @@ def test_parallel_requests_are_throttled_too(use_async):
         with ThreadPoolExecutor(6) as pool:
             list(pool.map(play.client.suggest, ["term"] * 6))
     assert len(times) == 6
-    # Counted from the start, because a request that wakes up late shortens the next gap.
-    assert all(
-        moment - start > number * 0.05 - 0.005 for number, moment in enumerate(sorted(times))
-    )
+    assert_throttled(start, times)
+
+
+def test_cancelled_calls_do_not_delay_the_next_one():
+    play = FakePlay(True, throttle_requests_per_second=20)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+
+    async def ask():
+        calls = [asyncio.create_task(play.client.asuggest("term")) for _ in range(40)]
+        await calls[0]
+        for call in calls:
+            call.cancel()
+        await asyncio.gather(*calls, return_exceptions=True)
+        start = time.monotonic()
+        await play.client.asuggest("term")
+        return time.monotonic() - start
+
+    # The 39 cancelled calls would take almost 2 s.
+    assert asyncio.run(ask()) < 1
+
+
+def test_parallel_requests_are_throttled_in_a_second_event_loop():
+    play = FakePlay(True, throttle_requests_per_second=20)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+
+    async def ask():
+        start = time.monotonic()
+        await asyncio.gather(*(play.client.asuggest("term") for _ in range(3)))
+        return time.monotonic() - start
+
+    asyncio.run(ask())
+    assert asyncio.run(ask()) > 0.095
+
+
+def test_event_loops_in_different_threads_share_the_limit():
+    play = FakePlay(True, throttle_requests_per_second=20)
+    times = []
+
+    def respond(_):
+        times.append(time.monotonic())
+        return suggestions_rpc("term")
+
+    play.respond_with(respond)
+    both_run = threading.Barrier(2)
+
+    async def ask():
+        both_run.wait()
+        await asyncio.gather(*(play.client.asuggest("term") for _ in range(4)))
+
+    start = time.monotonic()
+    with ThreadPoolExecutor(2) as pool:
+        for result in [pool.submit(asyncio.run, ask()) for _ in range(2)]:
+            result.result()
+    assert len(times) == 8
+    assert_throttled(start, times)
+
+
+def test_a_client_does_not_keep_closed_event_loops():
+    play = FakePlay(True, throttle_requests_per_second=1000)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+    for _ in range(3):
+        asyncio.run(play.client.asuggest("term"))
+    assert len(play.client._requester._async_queues) == 1
+
+
+def test_synchronous_and_asynchronous_calls_are_throttled_separately():
+    play = FakePlay(True, throttle_requests_per_second=0.5)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+    start = time.monotonic()
+    play.client.suggest("term")
+    asyncio.run(play.client.asuggest("term"))
+    # With a common limit the second call would wait for 2 s.
+    assert time.monotonic() - start < 1

@@ -77,34 +77,33 @@ import asyncio
 from google_play_scraper import GooglePlayClient, Sort, Collection, Category
 
 async def main():
-    client = GooglePlayClient()
+    async with GooglePlayClient() as client:
+        # Async app details
+        details = await client.aapp("com.whatsapp")
+        print(f"App: {details.title}, Score: {details.score}")
 
-    # Async app details
-    details = await client.aapp("com.whatsapp")
-    print(f"App: {details.title}, Score: {details.score}")
+        # Async search
+        results = await client.asearch("photo editor", num=5)
+        for app in results:
+            print(f"Search result: {app.title}")
 
-    # Async search
-    results = await client.asearch("photo editor", num=5)
-    for app in results:
-        print(f"Search result: {app.title}")
+        # Async list
+        top_free_games = await client.alist(
+            collection=Collection.TOP_FREE,
+            category=Category.GAME,
+            num=10
+        )
+        for app in top_free_games:
+            print(f"Top game: {app.title}")
 
-    # Async list
-    top_free_games = await client.alist(
-        collection=Collection.TOP_FREE,
-        category=Category.GAME,
-        num=10
-    )
-    for app in top_free_games:
-        print(f"Top game: {app.title}")
+        # Async reviews
+        reviews, _ = await client.areviews("com.burbn.instagram", sort=Sort.NEWEST, num=5)
+        for r in reviews:
+            print(f"Review by {r.user_name}: {r.text[:50]}...")
 
-    # Async reviews
-    reviews, _ = await client.areviews("com.burbn.instagram", sort=Sort.NEWEST, num=5)
-    for r in reviews:
-        print(f"Review by {r.user_name}: {r.text[:50]}...")
-
-    # Async suggestions
-    suggestions = await client.asuggest("video")
-    print(f"Suggestions for 'video': {suggestions}")
+        # Async suggestions
+        suggestions = await client.asuggest("video")
+        print(f"Suggestions for 'video': {suggestions}")
 
 
 if __name__ == "__main__":
@@ -159,9 +158,9 @@ finally:
     client.close()  # or `await client.aclose()` in asynchronous code
 ```
 
-Closing is optional: otherwise the connections stay open until the client is garbage collected.
+Closing is optional. Without it, the connections stay open until the client is garbage collected.
 
-`close()` and `with` close only the connections of the synchronous methods. After asynchronous calls use `aclose()` or `async with`, in the same event loop. They close everything.
+`close()` and `with` close only the connections of the synchronous methods. After asynchronous calls use `aclose()` or `async with`, in the same event loop. Both also close the synchronous connections.
 
 
 ### Get app details

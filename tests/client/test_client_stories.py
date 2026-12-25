@@ -1,7 +1,7 @@
 import pytest
 
 from google_play_scraper import ParsingError
-from tests.fixtures import EMPTY_PAGE, app_row_rpc, fold, page_link, put, rpc, story
+from tests.fixtures import app_row_rpc, fold, page_link, put, rpc, story
 
 
 @pytest.mark.parametrize("entry", [story(), fold(story(), 0), fold(story(), 3)])
@@ -30,10 +30,6 @@ def test_a_story_needs_only_a_title_and_a_link(play):
     assert set(found.model_dump(exclude_none=True)) == {"id", "url", "title"}
 
 
-def test_an_application_without_stories(play):
-    assert play.answer(rpc("yowZ5", [None, EMPTY_PAGE])).stories("com.example.app") == []
-
-
 @pytest.mark.parametrize(
     "entry",
     [
@@ -52,10 +48,12 @@ def test_unreadable_stories_are_skipped_when_others_are_readable(play, entry, ca
         play.stories("com.example.app")
 
 
-@pytest.mark.parametrize("answer", [[], [None, [None, [["moved"]]]]])
+@pytest.mark.parametrize(
+    "answer", [rpc("yowZ5", []), rpc("yowZ5", [None, [None, [["moved"]]]]), app_row_rpc("yowZ5")]
+)
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
-        play.answer(rpc("yowZ5", answer)).stories("com.example.app")
+        play.answer(answer).stories("com.example.app")
 
 
 def test_an_invalid_id_is_rejected_without_a_request(play):

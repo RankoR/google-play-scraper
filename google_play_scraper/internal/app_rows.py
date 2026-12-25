@@ -2,8 +2,8 @@
 
 from typing import Any, List
 
-from .extractor import at
-from .listing import lacks_sections
+from .empty import is_empty_page
+from .extractor import items
 from .operation import HttpRequest, Locale, rpc_request
 from .parser import parse_rpc_response
 from ..exceptions import ParsingError
@@ -19,9 +19,9 @@ def row_request(rpc_id: str, app_id: str, locale: Locale) -> HttpRequest:
 def parse_row(body: str, rpc_id: str, operation: str) -> List[Any]:
     """Returns the entries of a row, none when the application has no such row."""
     data = parse_rpc_response(body, rpc_id, operation)
-    if lacks_sections(data, 1):
+    if is_empty_page(data, 1):
         return []
-    entries = at(data, 1, 1, 0, 52, 0)
-    if not isinstance(entries, list):
+    entries = items(data, 1, 1, 0, 52, 0)
+    if not entries:
         raise ParsingError(f"Unexpected {operation} response: no list of entries")
     return entries

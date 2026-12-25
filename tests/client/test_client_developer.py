@@ -2,7 +2,7 @@ import pytest
 
 from google_play_scraper import ParsingError, RpcError
 from tests.fixtures import (
-    EMPTY_PAGE, app_record, cluster, developer_apps_rpc, developer_record, developer_rpc, fold,
+    app_record, cluster, developer_apps_rpc, developer_record, developer_rpc, fold,
     next_page_rpc, put, rejected_rpc, rpc,
 )
 
@@ -26,10 +26,6 @@ def test_lists_the_applications_over_several_pages(play):
     assert first.calls[0].arguments == [None, None, [None, PAGE, None, [ID, 8]], None, [1]]
     assert second.params == {"rpcids": "qnKhOb", "hl": "pt", "gl": "br"}
     assert second.calls[0].arguments == [[None, PAGE, None, "NEXT"], [1]]
-
-
-def test_an_unknown_developer_has_no_applications(play):
-    assert play.answer(rpc("MRTdke", [EMPTY_PAGE])).developer_apps(ID) == []
 
 
 @pytest.mark.parametrize("answer", [[], [[None, []]], [[None, [["moved"]]]]])

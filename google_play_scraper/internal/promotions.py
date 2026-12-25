@@ -3,8 +3,9 @@
 from typing import Any, List, Union
 
 from .arguments import check_num, check_text
+from .empty import is_empty_page
 from .extractor import at, nonempty
-from .listing import drop_appended_header, lacks_sections, read_cards
+from .listing import drop_appended_header, read_cards
 from .operation import HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import parse_rpc_response
@@ -57,7 +58,7 @@ def next_page_request(token: str, locale: Locale) -> HttpRequest:
 def parse_promotion(body: str) -> AppPage:
     data = parse_rpc_response(body, "WY8VIe", "promotion")
     # This is also the answer for an unknown promotion.
-    if lacks_sections(data, 1):
+    if is_empty_page(data, 1):
         return AppPage([])
     return read_section(at(data, 1, 1, 0))
 

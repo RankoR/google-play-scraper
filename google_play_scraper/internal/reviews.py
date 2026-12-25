@@ -45,7 +45,7 @@ def read_answers(answers: Any) -> List[ReviewAnswer]:
             result.append(
                 ReviewAnswer(
                     question=question,
-                    choice=CHOICES.get(integer(at(answer, 1, 0))),
+                    choice=CHOICES.get(integer(at(answer, 1, 0)) or 0),
                     rating=rating if rating in range(1, 6) else None,
                 )
             )
@@ -61,7 +61,7 @@ REVIEW_SPECS = {
     "user_name": ElementSpec([1, 0], text),
     "user_image": ElementSpec([1, 1, 3, 2], url),
     "date": ElementSpec([5, 0], timestamp),
-    "score": ElementSpec([2], integer),
+    "score": ElementSpec([2], read_score),
     "title": ElementSpec([3], nonempty),
     "text": ElementSpec([4], text),
     "reply_date": ElementSpec([7, 2, 0], timestamp),
@@ -138,16 +138,12 @@ def fetch_reviews(
 
 def parse_reviews(body: str, marked: bool) -> tuple[List[Review], Optional[str]]:
     data = parse_rpc_response(body, "UsvDTd", "reviews")
-    rows = read_rows(data, "reviews")
-    reviews = [review for row in rows if (review := read_review(row, marked))]
-    return reviews, text(at(data, 1, 1)) if rows else None
-
-
-def read_rows(data: Any, operation: str) -> List[Any]:
-    rows = at(data, 0)
-    if not isinstance(data, list) or not isinstance(rows, (list, type(None))):
-        raise ParsingError(f"Unexpected {operation} response: no review list")
-    return rows or []
+    if data == []:
+        return [], None
+    reviews = [review for row in items(data, 0) if (review := read_review(row, marked))]
+    if not reviews:
+        raise ParsingError("Unexpected reviews response: no readable review")
+    return reviews, nonempty(at(data, 1, 1))
 
 
 def read_review(row: Any, marked: bool = False) -> Optional[Review]:

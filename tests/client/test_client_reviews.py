@@ -1,10 +1,10 @@
-from datetime import datetime
-
 import pytest
 
 from google_play_scraper import DeviceType, ParsingError, ReviewSentiment, Sort
-from tests.fixtures import fold, review_row, reviews_rpc, rpc
+from tests.fixtures import empty_rpc, fold, review_row, reviews_rpc, rpc
 from tests.play import FakePlay
+
+NO_REVIEWS = empty_rpc("UsvDTd")
 
 
 def test_reads_reviews_and_the_token_of_the_next_page(play):
@@ -13,9 +13,9 @@ def test_reads_reviews_and_the_token_of_the_next_page(play):
     assert (review.id, review.user_name, review.score) == ("review-1", "Example User", 5)
     assert str(review.user_image) == "https://example.test/user.png"
     assert (review.title, review.text) == ("Example title", "Example review")
-    assert review.date == datetime.fromtimestamp(1_600_000_000)
+    assert review.date.timestamp() == 1_600_000_000
     assert review.reply_text == "Example reply"
-    assert review.reply_date == datetime.fromtimestamp(1_600_000_001)
+    assert review.reply_date.timestamp() == 1_600_000_001
     assert review.reply_author == "Example Developer"
     assert (review.thumbs_up, review.version) == (7, "1.0.0")
     assert (review.device_type, review.edited) == (DeviceType.TABLET, True)
@@ -31,7 +31,7 @@ def test_a_folded_row_reads_the_same(play):
 
 
 def test_sends_the_order_the_page_and_the_locale(play):
-    play.answer(reviews_rpc())
+    play.answer(NO_REVIEWS)
     play.reviews(
         "com.example.app", lang="pt", country="br",
         sort=Sort.HELPFULNESS, num=25, pagination_token="TOKEN",
@@ -66,12 +66,22 @@ def test_skips_rows_without_an_id_a_user_or_a_score(play, caplog):
     assert len(caplog.records) == 4
 
 
-@pytest.mark.parametrize("answer", [[], [None], [None, None], [[], [None, "TOKEN"]]])
-def test_an_application_without_reviews(play, answer):
-    assert play.answer(rpc("UsvDTd", answer)).reviews("com.example.app") == ([], None)
+def test_an_application_without_reviews_has_no_next_page(play):
+    assert play.answer(NO_REVIEWS).reviews("com.example.app") == ([], None)
 
 
-@pytest.mark.parametrize("answer", [{}, "text", ["text"], [1]])
+def test_the_last_page_has_no_token(play):
+    (review,), token = play.answer(rpc("UsvDTd", [[review_row()]])).reviews("com.example.app")
+    assert (review.id, token) == ("review-1", None)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {}, "text", ["text"], [1], [None], [[], [None, "TOKEN"]], [None, [None, "TOKEN"]],
+        [["moved"], [None, "TOKEN"]], [[[None, *review_row()]] * 3, [None, "TOKEN"]],
+    ],
+)
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
         play.answer(rpc("UsvDTd", answer)).reviews("com.example.app")
@@ -79,7 +89,7 @@ def test_an_unknown_format_is_an_error(play, answer):
 
 @pytest.mark.parametrize("num", [1, 4500])
 def test_accepts_the_page_sizes_of_google(play, num):
-    play.answer(reviews_rpc()).reviews("com.example.app", num=num)
+    play.answer(NO_REVIEWS).reviews("com.example.app", num=num)
     assert play.requests[0].calls[0].arguments[2][2][0] == num
 
 
@@ -146,7 +156,7 @@ def test_only_the_results_for_a_keyword_hold_html(play):
     ],
 )
 def test_sends_the_filters_with_every_page(play, filters, places):
-    play.answer(reviews_rpc(), reviews_rpc())
+    play.answer(NO_REVIEWS, NO_REVIEWS)
     play.reviews("com.example.app", **filters)
     play.reviews("com.example.app", pagination_token="TOKEN", **filters)
     for request in play.requests:
@@ -156,7 +166,7 @@ def test_sends_the_filters_with_every_page(play, filters, places):
 def test_every_device_type_has_its_number_in_the_filter(play):
     numbers = {}
     for device in DeviceType:
-        play.answer(reviews_rpc()).reviews("com.example.app", device_type=device)
+        play.answer(NO_REVIEWS).reviews("com.example.app", device_type=device)
         numbers[device] = play.requests[-1].calls[0].arguments[2][4][8]
     assert numbers == {
         "phone": 2, "tablet": 3, "watch": 4, "chromebook": 5, "tv": 6, "car": 7, "pc": 8, "xr": 9,
@@ -187,7 +197,7 @@ def test_filters_that_google_ignores_or_rejects_need_no_request(play, filters, m
 
 
 def test_a_keyword_works_with_the_country_us_and_any_language(play):
-    play.answer(reviews_rpc()).reviews(
+    play.answer(NO_REVIEWS).reviews(
         "com.example.app", lang="de", country="US", keyword="gut"
     )
     assert play.requests[0].params["hl"] == "de"

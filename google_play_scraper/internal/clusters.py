@@ -4,8 +4,9 @@ import logging
 from typing import Any, List, Optional, Union
 
 from .arguments import check_app_id, check_num
-from .extractor import at, nonempty, text
-from .listing import lacks_sections, link_path, read_cards
+from .empty import is_empty_page
+from .extractor import at, items, nonempty, text
+from .listing import link_path, read_cards
 from .operation import NOT_FOUND, HttpRequest, Locale, Operation, rpc_request
 from .pages import AppPage, collect_apps
 from .parser import parse_rpc_response
@@ -75,10 +76,10 @@ def parse_similar(body: str, app_id: str, wanted: AppCluster) -> AppPage:
 
 
 def read_sections(answer: Any, page: int, operation: str) -> List[Any]:
-    if lacks_sections(answer, page):
+    if is_empty_page(answer, page):
         return []
-    sections = at(answer, page, 1)
-    if not isinstance(sections, list) or not sections:
+    sections = items(answer, page, 1)
+    if not sections:
         raise ParsingError(f"Unexpected {operation} response: no clusters")
     return sections
 

@@ -4,10 +4,11 @@ import logging
 from typing import Any, List, Optional
 
 from .arguments import check_app_id, check_text
-from .extractor import at, extract_from_spec
+from .empty import lacks_review
+from .extractor import at, extract_from_spec, items
 from .operation import HttpRequest, Locale, Operation, rpc_request
 from .parser import parse_rpc_response
-from .reviews import REVIEW_SPECS, read_answers, read_review, read_rows
+from .reviews import REVIEW_SPECS, read_answers, read_review
 from ..exceptions import GooglePlayError, ParsingError, ReviewNotFound, RpcError
 from ..models import Review, ReviewVersion
 
@@ -91,12 +92,17 @@ def parse_review_history(body: str, review_id: str) -> List[ReviewVersion]:
 
 
 def parse_rows(body: str, operation: str, review_id: str) -> List[Any]:
+    """Returns the rows of an answer, none when Google found nothing."""
     try:
-        return read_rows(parse_rpc_response(body, "oCPfdb", operation), operation)
+        data = parse_rpc_response(body, "oCPfdb", operation)
     except RpcError as error:
         if error.code == NO_SUCH_REVIEW:
             raise ReviewNotFound(f"Review not found: {review_id}") from error
         raise
+    rows = items(data, 0)
+    if not rows and not lacks_review(data):
+        raise ParsingError(f"Unexpected {operation} response: no review list")
+    return rows
 
 
 def read_version(row: Any) -> Optional[ReviewVersion]:

@@ -2,7 +2,8 @@ import pytest
 
 from google_play_scraper import Age, Category, HttpStatusError, ParsingError, RpcError
 from tests.fixtures import (
-    card, chart_rpc, fold, home_chart_block, home_row, home_rpc, put, rejected_rpc, rpc,
+    card, chart_rpc, empty_rpc, fold, home_chart_block, home_row, home_rpc, pageless_rpc, put,
+    rejected_rpc, rpc,
 )
 
 PAGE = [[8, [50, 50]], None, None, [1]]
@@ -47,7 +48,7 @@ def test_asks_for_the_page_of_a_category(play):
     [("tv", 1), ("watch", 2), ("car", 3), ("tablet", 4), ("chromebook", 5), ("xr", 8)],
 )
 def test_asks_for_the_store_of_a_device(play, device, number):
-    play.answer(home_rpc(rpc_id="di6f4")).home("GAME", device=device)
+    play.answer(empty_rpc("di6f4")).home("GAME", device=device)
     (call,) = play.requests[0].calls
     assert (call.rpc_id, call.arguments) == ("di6f4", [[None, PAGE, None, number, "GAME"], [1, 1]])
 
@@ -77,31 +78,44 @@ def test_a_limit_without_results_needs_no_request(play, num):
     assert play.home(num=num) == []
 
 
-NO_ROWS = rpc("w3QCWb", [[None, None, None, [None, "NEXT"], False]])
+def test_a_page_without_rows_does_not_end_the_list(play):
+    assert titles(play.answer(pageless_rpc("NEXT"), rows_page("A")).home()) == ["A"]
+    assert titles(play.answer(rows_page("A", token="NEXT"), empty_rpc("w3QCWb")).home()) == ["A"]
 
 
-@pytest.mark.parametrize("empty", [NO_ROWS, home_rpc(token="NEXT")])
-def test_a_page_without_rows_does_not_end_the_list(play, empty):
-    assert titles(play.answer(empty, rows_page("A")).home()) == ["A"]
-
-
-def test_repeated_tokens_and_endless_empty_pages_end_the_list(play):
+def test_a_repeated_token_ends_the_list(play):
     play.answer(rows_page("A", token="P2"), rows_page("B", token="P2"))
     assert titles(play.home()) == ["A", "B"]
-    play.answer(*(home_rpc(token=token) for token in ("P2", "P3", "P4")))
-    assert play.home() == []
+
+
+def test_endless_pages_without_rows_end_the_list(play):
+    empty_pages = [pageless_rpc(token) for token in ("P3", "P4", "P5")]
+    play.answer(rows_page("A", token="P2"), *empty_pages)
+    assert titles(play.home()) == ["A"]
+
+
+@pytest.mark.parametrize("tokens", [("P2", "P3", "P4"), ("P2", "P2")])
+def test_pages_that_never_lead_to_a_row_are_an_error(play, tokens):
+    play.answer(*(pageless_rpc(token) for token in tokens))
+    with pytest.raises(ParsingError):
+        play.home()
+
+
+def test_a_page_with_only_the_charts_has_no_rows(play):
+    page = [None, [home_chart_block()], None, [], True, []]
+    assert play.answer(rpc("w3QCWb", [page])).home(Category.FAMILY_ACTION) == []
 
 
 @pytest.mark.parametrize(
-    "answer",
+    "page",
     [
-        rpc("w3QCWb", [[None, None, None, [], True, ["TRACKING"]]]),
-        home_rpc(home_chart_block()),
-        home_rpc(),
+        [None, [home_chart_block()], None, [], True, [], [home_row("Moved", "com.example.one")]],
+        [None, [put([], [27], home_row("Moved", "com.example.one")[21])], None, [], True, []],
     ],
 )
-def test_a_category_without_rows_is_empty(play, answer):
-    assert play.answer(answer).home(Category.FAMILY_ACTION) == []
+def test_rows_at_another_place_than_the_charts_are_an_error(play, page):
+    with pytest.raises(ParsingError):
+        play.answer(rpc("w3QCWb", [page])).home()
 
 
 UNREADABLE = [
@@ -127,7 +141,7 @@ def test_only_unreadable_rows_are_an_error(play, section):
         play.home()
 
 
-@pytest.mark.parametrize("answer", [[], [[]], [None], [["moved"]], [[None, "moved"]]])
+@pytest.mark.parametrize("answer", [[], [[]], [None], [["moved"]], [[None, "moved"]], [[None, []]]])
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
         play.answer(rpc("w3QCWb", answer)).home()

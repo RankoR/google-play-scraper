@@ -145,19 +145,16 @@ def read_cards(
     """Reads a list of cards and skips single unreadable ones.
 
     `card_path` leads from a list entry to its card. Returns `None` when there is
-    no list, or when none of its cards is readable: then Google changed the format,
-    and an empty result would be wrong.
+    no readable card: then Google changed the format, and an empty result would be wrong.
     """
-    if not isinstance(cards, list):
-        return None
     apps = []
-    for entry in cards:
+    for entry in items(cards):
         app = read_card(at(entry, *card_path))
         if app is None:
             logger.warning("%s: skipping a card without an ID or a title", operation)
         else:
             apps.append(app)
-    return apps if apps or not cards else None
+    return apps or None
 
 
 def drop_appended_header(app: AppOverview) -> None:
@@ -167,12 +164,3 @@ def drop_appended_header(app: AppOverview) -> None:
     """
     if app.header_image and app.screenshots[-1:] == [app.header_image]:
         app.screenshots.pop()
-
-
-def lacks_sections(answer: Any, page: int) -> bool:
-    """Tells whether the page at an index of an answer is empty.
-
-    It then has no sections, but the empty list that every known empty answer has
-    two places behind them.
-    """
-    return at(answer, page, 1) is None and isinstance(at(answer, page, 3), list)

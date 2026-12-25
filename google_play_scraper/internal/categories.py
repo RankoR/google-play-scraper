@@ -3,7 +3,7 @@
 import logging
 from typing import Any, List, Optional, Union
 
-from .extractor import at, integer, items, nonempty, text
+from .extractor import at, integer, items, nonempty
 from .labels import read_category
 from .operation import Locale, Operation, rpc_request
 from .parser import parse_rpc_response
@@ -31,31 +31,56 @@ def parse_categories(body: str) -> List[CategoryInfo]:
         if integer(at(group, 0)) != CATEGORY_GROUP:
             continue
         for section in items(group, 3):
-            # The heading of the games and of the kids section is a category itself. The
-            # section of the other applications has no heading.
-            heading = read_link(section)
-            parent = heading.category if heading else None
-            links = [heading, *(read_link(entry, parent) for entry in items(section, 3))]
-            categories.extend(link for link in links if link)
+            categories.extend(read_section(section))
     if not categories:
         raise ParsingError("Unexpected categories response: no readable category")
     return categories
 
 
+def read_section(section: Any) -> List[CategoryInfo]:
+    """Reads the heading and the links of a section. Its heading is their parent.
+
+    The heading of the games and of the kids section is a category itself. The section of
+    the other applications has no heading.
+    """
+    found: List[CategoryInfo] = []
+    parent = None
+    readable = False
+    for item in [section, *items(section, 3)]:
+        is_heading = item is section
+        if is_heading and at(section, 1) is None:
+            continue
+        try:
+            category = read_link(item, parent)
+        except ParsingError as error:
+            logger.warning("categories: skipping a link: %s", error)
+            continue
+        if category:
+            found.append(category)
+        if is_heading:
+            parent = category.category if category else None
+        else:
+            readable = True
+    if not readable:
+        raise ParsingError("Unexpected categories response: a section without readable links")
+    return found
+
+
 def read_link(
     item: Any, parent: Union[Category, str, None] = None
 ) -> Optional[CategoryInfo]:
-    """Reads the category that a menu item links to, if it does.
+    """Reads the category that a menu item links to, or `None` for another link.
 
     The menu also links a page about other stores and the age ranges of the kids
     category, which are a filter: `FAMILY?age=...`.
     """
-    path = text(at(item, 1, 0)) or ""
+    path = nonempty(at(item, 1, 0))
+    if path is None:
+        raise ParsingError("Unexpected categories response: an item without a link")
     category_id = path.removeprefix(CATEGORY_PATH)
     if category_id == path or "?" in category_id or "/" in category_id:
         return None
     category, name = read_category(category_id), nonempty(at(item, 1, 1))
     if category is None or name is None:
-        logger.warning("categories: skipping a category without an ID or a name")
-        return None
+        raise ParsingError("Unexpected categories response: a category without an ID or a name")
     return CategoryInfo(category=category, name=name, parent=parent)

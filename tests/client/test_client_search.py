@@ -3,8 +3,8 @@ import pytest
 
 from google_play_scraper import HttpStatusError, NetworkError, ParsingError, QuotaExceeded
 from tests.fixtures import (
-    EMPTY_PAGE, app_record, apps_rpc, card, featured_section, html_data, image, next_page_rpc,
-    notice_section, put, rejected_rpc, rpc, search_html, search_rpc, search_section,
+    app_record, apps_rpc, card, empty_rpc, featured_section, html_data, image, next_page_rpc,
+    no_results_html, notices, put, rejected_rpc, rpc, search_html, search_rpc, search_section,
 )
 
 REFUSED = rejected_rpc("lGYRle", 3)
@@ -20,7 +20,7 @@ def section_of(*app_ids, token=None):
 
 @pytest.mark.parametrize("price, code", [("all", 0), ("free", 1), ("paid", 2)])
 def test_sends_the_term_the_price_and_the_locale(play, price, code):
-    play.answer(search_rpc(search_section([])))
+    play.answer(empty_rpc("lGYRle"))
     play.search("a term", price=price, lang="pt", country="br")
     (request,) = play.requests
     assert request.params == {"rpcids": "lGYRle", "hl": "pt", "gl": "br"}
@@ -59,11 +59,11 @@ def test_ends_without_a_token(play):
     assert len(play.search("example", num=9)) == 2
 
 
-@pytest.mark.parametrize(
-    "last", [section_of("com.example.one", token="PAGE_3"), section_of(token="PAGE_3")]
-)
-def test_ends_when_a_page_adds_nothing(play, last):
-    play.answer(search_rpc(section_of("com.example.one", token="PAGE_2")), next_page_rpc(last))
+def test_ends_when_a_page_adds_nothing(play):
+    play.answer(
+        search_rpc(section_of("com.example.one", token="PAGE_2")),
+        next_page_rpc(section_of("com.example.one", token="PAGE_3")),
+    )
     assert ids(play.search("example", num=9)) == ["com.example.one"]
 
 
@@ -81,6 +81,7 @@ def test_ends_when_a_token_repeats(play):
         (500, HttpStatusError),
         (429, QuotaExceeded),
         (next_page_rpc(search_section([["moved"]])), ParsingError),
+        (next_page_rpc(section_of(token="PAGE_3")), ParsingError),
         (rpc("qnKhOb", []), ParsingError),
     ],
 )
@@ -224,23 +225,19 @@ def test_an_unreadable_featured_result_does_not_hide_the_cards(play):
 
 
 def test_results_below_a_notice_are_read(play):
-    page = search_rpc(
-        notice_section("Showing results for"), search_section([card("com.example.one")])
-    )
+    page = search_rpc(notices("Showing results for"), search_section([card("com.example.one")]))
     assert ids(play.answer(page).search("exmaple")) == ["com.example.one"]
 
 
-@pytest.mark.parametrize(
-    "answers",
-    [
-        [rpc("lGYRle", [EMPTY_PAGE, ["TRACKING"]])],
-        [search_rpc(notice_section())],
-        [search_rpc(search_section([]))],
-        [REFUSED, search_html(notice_section())],
-    ],
-)
-def test_a_search_without_results_is_empty(play, answers):
-    assert play.answer(*answers).search("example") == []
+def test_a_search_page_with_only_a_notice_is_empty(play):
+    page = no_results_html(notices("No results for example", "Here are some apps"))
+    assert play.answer(REFUSED, page).search("example") == []
+
+
+def test_an_unknown_section_next_to_readable_ones_does_no_harm(play, caplog):
+    page = search_rpc(["unknown"], section_of("com.example.one"))
+    assert ids(play.answer(page).search("example")) == ["com.example.one"]
+    assert len(caplog.records) == 1
 
 
 @pytest.mark.parametrize("term", ["", "  "])
@@ -256,6 +253,7 @@ def test_a_limit_without_results_needs_no_request(play, num):
 
 
 MOVED = [None] * 22 + [["moved"]]
+NOTICE = notices("Showing results for")
 
 
 @pytest.mark.parametrize(
@@ -263,18 +261,27 @@ MOVED = [None] * 22 + [["moved"]]
     [
         [],
         [["unknown"]],
+        [section_of()],
         [search_section([["moved"]])],
         [MOVED],
-        [notice_section(), MOVED],
-        [notice_section(), featured_section([[None]])],
+        [NOTICE, MOVED],
+        [NOTICE, [None] * 30 + section_of("com.example.one")],
+        [NOTICE, featured_section([[None]])],
+        [put([], [25], section_of("com.example.one")[22])],
         # A featured result does not make up for unreadable cards.
         [featured_section(app_record()), search_section([["moved"]])],
     ],
 )
 def test_an_unknown_format_is_an_error(play, sections):
-    play.answer(search_rpc(*sections), search_html(*sections))
+    play.answer(REFUSED, no_results_html(*sections))
     with pytest.raises(ParsingError):
         play.search("example")
+
+
+def test_a_notice_does_not_prove_that_a_page_is_empty(play):
+    page = [None, [NOTICE], None, [], 0, ["TRACKING"], [section_of("com.example.one")]]
+    with pytest.raises(ParsingError):
+        play.answer(REFUSED, html_data(ds4=[page])).search("example")
 
 
 def test_a_page_without_data_is_an_error(play):

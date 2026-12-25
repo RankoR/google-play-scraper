@@ -40,6 +40,13 @@ def test_a_category_without_an_id_or_a_name_is_skipped(play, caplog):
     assert len(caplog.records) == 2
 
 
+def test_the_glasses_are_a_known_category(play):
+    answer = menu(menu_link("/store/apps/category/AI_GLASSES", "Glasses"))
+    (info,) = play.answer(answer).categories()
+    assert info.category is Category.AI_GLASSES
+    assert (info.name, info.parent) == ("Glasses", None)
+
+
 @pytest.mark.parametrize(
     "answer",
     [

@@ -1,4 +1,4 @@
-from typing import Iterable, List, Optional, TypeVar, Union
+from typing import Iterable, List, Optional, Self, TypeVar, Union
 
 import httpx
 
@@ -89,6 +89,38 @@ class GooglePlayClient:
             default_country=country,
             async_session=self._async_session,
         )
+
+    def close(self) -> None:
+        """Closes the connections of the synchronous methods.
+
+        Those of the asynchronous methods can only be closed in their event loop, so this
+        leaves them as they are, and the asynchronous methods still work. After using
+        those, call `aclose()` or use `async with`, which close everything.
+
+        Closing twice does nothing. A synchronous request after it raises `RuntimeError`.
+        A client that is never closed keeps its connections until it is garbage collected.
+        """
+        self._requester.close()
+
+    async def aclose(self) -> None:
+        """Closes all connections, also those of the synchronous methods.
+
+        Call it in the event loop that ran the requests. Closing twice, or after
+        `close()`, does no harm. Any request after it raises `RuntimeError`.
+        """
+        await self._requester.aclose()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
 
     def _run(self, operation: Operation[T]) -> T:
         try:

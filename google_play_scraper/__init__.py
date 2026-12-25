@@ -19,7 +19,7 @@ from .models import (
 )
 
 # Library version (single-source versioning for packaging)
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # Without a handler of the application, skipped entries stay silent.
 logging.getLogger(__name__).addHandler(logging.NullHandler())

@@ -185,54 +185,42 @@ class RequesterRequestTest(unittest.TestCase):
 
 
     @patch("google_play_scraper.internal.request.time.sleep")
-    @patch("google_play_scraper.internal.request.time.time")
-    def test_wait_for_throttle_no_throttle_no_sleep_and_updates_time(self, mock_time, mock_sleep):
-        # time.time will be called twice inside _wait_for_throttle
-        mock_time.side_effect = [100.0, 100.0]
+    def test_wait_for_throttle_no_throttle_no_sleep(self, mock_sleep):
         requester = self._make_requester(throttle=None)
-
-        # sanity precondition
         self.assertEqual(requester._throttle_delay, 0)
 
         requester._wait_for_throttle()
+        requester._wait_for_throttle()
 
-        # Should not sleep when throttle is disabled
         mock_sleep.assert_not_called()
-        # Last request time should be updated to the last time.time() value
-        self.assertEqual(requester._last_request_time, 100.0)
 
     @patch("google_play_scraper.internal.request.time.sleep")
-    @patch("google_play_scraper.internal.request.time.time")
-    def test_wait_for_throttle_sleeps_for_remaining_delay(self, mock_time, mock_sleep):
+    @patch("google_play_scraper.internal.request.time.monotonic")
+    def test_wait_for_throttle_sleeps_until_the_reserved_time(self, mock_time, mock_sleep):
         # throttle=2 => delay=0.5s
         requester = self._make_requester(throttle=2)
-        requester._last_request_time = 10.0
-
-        # First call computes elapsed (10.1 - 10.0 = 0.1), should sleep 0.4
-        # Second call sets the new last_request_time
-        mock_time.side_effect = [10.1, 10.5]
+        requester._next_request_time = 10.5
+        mock_time.return_value = 10.1
 
         requester._wait_for_throttle()
 
         mock_sleep.assert_called_once()
-        sleep_arg = mock_sleep.call_args.args[0]
-        self.assertAlmostEqual(sleep_arg, 0.4, places=6)
-        self.assertEqual(requester._last_request_time, 10.5)
+        self.assertAlmostEqual(mock_sleep.call_args.args[0], 0.4, places=6)
+        self.assertEqual(requester._next_request_time, 11.0)
 
     @patch("google_play_scraper.internal.request.time.sleep")
-    @patch("google_play_scraper.internal.request.time.time")
-    def test_wait_for_throttle_no_sleep_if_elapsed_greater_or_equal_delay(self, mock_time, mock_sleep):
+    @patch("google_play_scraper.internal.request.time.monotonic")
+    def test_wait_for_throttle_no_sleep_after_the_reserved_time(self, mock_time, mock_sleep):
         # throttle=1 => delay=1.0s
         requester = self._make_requester(throttle=1)
-        requester._last_request_time = 10.0
-
-        # elapsed = 1.0, should not sleep
-        mock_time.side_effect = [11.0, 11.0]
+        requester._next_request_time = 10.0
+        mock_time.return_value = 11.0
 
         requester._wait_for_throttle()
 
         mock_sleep.assert_not_called()
-        self.assertEqual(requester._last_request_time, 11.0)
+        # Unused time does not add up to a burst.
+        self.assertEqual(requester._next_request_time, 12.0)
 
 class RequesterAsyncRequestTest(unittest.IsolatedAsyncioTestCase):
 

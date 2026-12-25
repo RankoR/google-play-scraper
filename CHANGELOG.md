@@ -19,6 +19,7 @@
   of the details. The results of `search()` and `list()` have `price` and `currency` too.
 - New fields of the details:
   - `data_safety`: shared and collected data, its purposes, and the security practices.
+  - `permissions`, in the groups of the website.
 - `price` is `None` when Google sends no price. It was 0.0. **Breaking**
 - `search()` returns up to about 250 results. It stopped at about 30, whatever `num` was. An empty
   term raises `ValueError`.

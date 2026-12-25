@@ -73,7 +73,10 @@ def test_sends_one_details_call_with_the_locale(play):
     (call,) = request.calls
     assert (call.rpc_id, call.tag) == ("Ws7gDc", "0")
     assert call.arguments[5] == [["com.example.app", 7]]
-    assert call.arguments[3][0][22] == [1]
+    options = call.arguments[3][0]
+    assert {index: option for index, option in enumerate(options) if option is not None} == {
+        7: [None, 2], 22: [1],
+    }
 
 
 def test_requests_exactly_the_fields_that_are_read(play):

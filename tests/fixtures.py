@@ -27,6 +27,16 @@ def data_safety_declaration():
     return [True, [[None, None, [location]], [{"13": [diagnostics]}]], [True, False, links]]
 
 
+def permission_groups():
+    """Known groups, the group for other permissions, and permissions without a group."""
+    location = [[None, "approximate location"], [None, "precise location"]]
+    return [
+        [["Location", None, location, ["location_on"]]],
+        [["Other", None, [[None, "full network access"]], ["quiz"]]],
+        [[None, "receive data from Internet"]],
+    ]
+
+
 def fold(message, keep):
     """Folds all fields after the first ones into one object, as Google often does."""
     tail = enumerate(message[keep:], start=keep + 1)
@@ -63,6 +73,7 @@ def app_record():
         ([69, 0, 5, 2], "https://example.test/"),
         ([69, 2, 0], "Example address"),
         ([99, 0, 5, 2], "https://example.test/privacy"),
+        ([74, 2], permission_groups()),
         ([79, 0, 0, 0], "Tools"),
         ([79, 0, 0, 2], "TOOLS"),
         ([95, 0], image("https://example.test/icon.png")),

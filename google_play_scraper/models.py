@@ -130,6 +130,18 @@ class DataSafety(BaseModel):
     independent_security_review: bool = False
 
 
+class PermissionGroup(BaseModel):
+    """Permissions that Google Play lists under one heading.
+
+    All texts are localized. Google does not send the names of the Android permissions.
+    """
+    # `None` for the permissions without a heading.
+    name: Optional[str] = None
+    # Does not depend on the language, for example `location_on`.
+    key: Optional[str] = None
+    permissions: List[str] = Field(default_factory=list)
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -160,6 +172,8 @@ class AppDetails(AppOverview):
     comments: List[str] = Field(default_factory=list)
     # `None` when the developer has not declared anything.
     data_safety: Optional[DataSafety] = None
+    # Empty when the app needs none, and for the few that Google sends no list for.
+    permissions: List[PermissionGroup] = Field(default_factory=list)
     # Whether the details come from the page of the website, which is read when Google
     # refuses the details call. The page has no `data_safety`.
     from_web_page: bool = False

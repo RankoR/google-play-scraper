@@ -3,7 +3,7 @@ from typing import Iterable, List, Optional, TypeVar, Union
 import httpx
 
 from .constants import (
-    Age, AppCluster, Category, Collection, DeviceType, ReviewSentiment, Sort,
+    Age, AppCluster, Category, Collection, DeviceType, Promotion, ReviewSentiment, Sort,
 )
 from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
@@ -13,6 +13,7 @@ from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
 from .internal.home import fetch_home
 from .internal.operation import HttpRequest, Locale, Operation
+from .internal.promotions import fetch_promotion
 from .internal.request import Requester
 from .internal.review_history import fetch_review, fetch_review_history
 from .internal.reviews import fetch_reviews
@@ -483,3 +484,27 @@ class GooglePlayClient:
         return await self._arun(
             fetch_home(category, age, device, num, self._locale(lang, country))
         )
+
+    def promotion(
+        self,
+        promotion: Union[Promotion, str],
+        num: int = 50,
+        lang: str = None,
+        country: str = None,
+    ) -> List[AppOverview]:
+        """Fetches the apps of a promotion, for example of the games in pre-registration.
+
+        Most promotions have between 20 and 110 apps, and the content depends on the
+        country. The list is empty when Google does not know the promotion, has nothing in
+        it for the country, or fills it with something other than apps.
+        """
+        return self._run(fetch_promotion(promotion, num, self._locale(lang, country)))
+
+    async def apromotion(
+        self,
+        promotion: Union[Promotion, str],
+        num: int = 50,
+        lang: str = None,
+        country: str = None,
+    ) -> List[AppOverview]:
+        return await self._arun(fetch_promotion(promotion, num, self._locale(lang, country)))

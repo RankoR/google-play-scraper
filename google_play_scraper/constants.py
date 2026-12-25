@@ -233,3 +233,21 @@ class SitemapKind(StrEnum):
     EVENT = "event"
     # A page of a kind that this version does not know.
     OTHER = "other"
+
+
+class Promotion(StrEnum):
+    """List of apps that Google puts together for the store.
+
+    Google does not document these IDs and can drop or rename them at any time; such a
+    promotion is then an empty list. The website has more of them in links of the form
+    `https://play.google.com/store/apps/collection/<ID>`.
+    """
+    PRE_REGISTRATION_GAMES = "promotion_3000000d51_pre_registration_games"
+    EARLY_ACCESS_GAMES = "promotion_30029b2_earlyaccessgames"
+    TABLET_APPS = "promotion_beto_tablet_featured_apps"
+    CHROMEBOOK_APPS = "promotion_apps_all_chrome_catchall_cluster_09022022"
+    WATCH_APPS = "promotion_300309f_wearos_essentials"
+    WATCH_FACES = "promotion_apps_home_wear_category_page_new_and_trending_watch_faces"
+    CAR_STREAMING = "promotion_android_auto_embedded_streaming"
+    TV_GAMES = "promotion_300177e_ATV_smerch_games"
+    PC_GAMES = "promotion_battlestar_featured_games"

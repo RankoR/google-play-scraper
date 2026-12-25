@@ -335,6 +335,10 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def promotion_rpc(section):
+    return rpc("WY8VIe", [None, [None, [section]]])
+
+
 def home_row(title, *app_ids):
     return put(cluster(*app_ids), [21, 1, 0], title)
 

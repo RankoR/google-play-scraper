@@ -15,6 +15,7 @@ RPC_METHODS = {
     "developer_apps": (("1000000000000000001",), "MRTdke"),
     "home": ((), "w3QCWb"),
     "list": ((), "vyAe2"),
+    "promotion": (("promotion_example",), "WY8VIe"),
     "review": (("com.example.app", "review-1"), "oCPfdb"),
     "reviews": (("com.example.app",), "UsvDTd"),
     "similar": (("com.example.app",), "ag2B9c"),

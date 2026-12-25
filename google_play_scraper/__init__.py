@@ -3,7 +3,7 @@ import logging
 from .client import GooglePlayClient
 from .constants import (
     Age, AnswerChoice, AppCluster, Availability, Category, Collection, DataCategory, DataPurpose,
-    DataType, DeviceType, ReviewSentiment, SitemapKind, Sort, WearOsSupport,
+    DataType, DeviceType, Promotion, ReviewSentiment, SitemapKind, Sort, WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
@@ -31,6 +31,7 @@ __all__ = [
     "DataPurpose",
     "DataType",
     "DeviceType",
+    "Promotion",
     "ReviewSentiment",
     "SitemapKind",
     "Sort",

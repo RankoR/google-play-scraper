@@ -2,6 +2,8 @@
 
 from typing import List, Optional
 
+from pydantic import HttpUrl
+
 from .arguments import check_developer_id, check_num
 from .clusters import PAGE_SPEC, follow_pages, read_cluster, read_sections
 from .extractor import ElementSpec, at, extract_from_spec, nonempty, plain_text, url
@@ -73,6 +75,6 @@ def parse_developer(body: str, developer_id: str) -> Optional[Developer]:
         raise ParsingError("Unexpected developer response: no name")
     return Developer(
         developer_id=developer_id,
-        store_url=f"{BASE_URL}/store/apps/dev?id={developer_id}",
+        store_url=HttpUrl(f"{BASE_URL}/store/apps/dev?id={developer_id}"),
         **fields,
     )

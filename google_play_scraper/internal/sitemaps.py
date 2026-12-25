@@ -2,7 +2,7 @@
 
 import logging
 import re
-from typing import Iterator, List, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 from xml.sax.saxutils import unescape
 
 from .extractor import url
@@ -19,7 +19,7 @@ INDEX_FILE = re.compile(re.escape(BASE_URL) + r"(/sitemaps/[\w.-]+\.xml)", re.AS
 SITEMAP_FILE = re.compile(re.escape(BASE_URL) + r"(/sitemaps/[\w.-]+\.xml\.gz)", re.ASCII)
 
 # Kinds of the store pages by the first three parts of their paths.
-KINDS = {
+KINDS: Dict[Tuple[str, ...], SitemapKind] = {
     ("store", "apps", "details"): SitemapKind.APPLICATION,
     ("pc-store", "games", "details"): SitemapKind.PC_GAME,
     ("store", "books", "details"): SitemapKind.BOOK,

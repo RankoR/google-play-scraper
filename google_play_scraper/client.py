@@ -70,6 +70,7 @@ def _build_proxy_mounts(
 class GooglePlayClient:
     def __init__(
         self,
+        *,
         country: str = "us",
         lang: str = "en",
         proxies: Optional[dict] = None,
@@ -153,23 +154,21 @@ class GooglePlayClient:
             return self._requester.get(
                 request.path, params=request.params, localized=request.localized
             )
-        return self._requester.post(
-            request.path, params=request.params, data=request.data, headers=request.headers
-        )
+        return self._requester.post(request.path, params=request.params, data=request.data)
 
     async def _asend(self, request: HttpRequest) -> str:
         if request.method == "GET":
             return await self._requester.aget(
                 request.path, params=request.params, localized=request.localized
             )
-        return await self._requester.apost(
-            request.path, params=request.params, data=request.data, headers=request.headers
-        )
+        return await self._requester.apost(request.path, params=request.params, data=request.data)
 
     def _locale(self, lang: Optional[str], country: Optional[str]) -> Locale:
         return self._requester.merge_locale_params({"hl": lang, "gl": country})
 
-    def app(self, app_id: str, lang: str = None, country: str = None) -> AppDetails:
+    def app(
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
+    ) -> AppDetails:
         """Fetches the details of an app.
 
         When Google refuses the details call or changes its answer, the page of the
@@ -178,12 +177,12 @@ class GooglePlayClient:
         return self._run(fetch_app(app_id, self._locale(lang, country)))
 
     async def aapp(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> AppDetails:
         return await self._arun(fetch_app(app_id, self._locale(lang, country)))
 
     def apps(
-        self, app_ids: Iterable[str], lang: str = None, country: str = None
+        self, app_ids: Iterable[str], *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[AppResult]:
         """Fetches the details of several apps, 50 with each request.
 
@@ -197,7 +196,7 @@ class GooglePlayClient:
         return self._run(fetch_apps(app_ids, self._locale(lang, country)))
 
     async def aapps(
-        self, app_ids: Iterable[str], lang: str = None, country: str = None
+        self, app_ids: Iterable[str], *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[AppResult]:
         return await self._arun(fetch_apps(app_ids, self._locale(lang, country)))
 
@@ -206,8 +205,9 @@ class GooglePlayClient:
         term: str,
         num: int = 20,
         price: str = "all",
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         """Searches apps, at most about 250 for a term.
 
@@ -221,8 +221,9 @@ class GooglePlayClient:
         term: str,
         num: int = 20,
         price: str = "all",
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         return await self._arun(search_apps(term, num, price, self._locale(lang, country)))
 
@@ -230,10 +231,11 @@ class GooglePlayClient:
         self,
         collection: Union[Collection, str] = Collection.TOP_FREE,
         category: Union[Category, str] = Category.APPLICATION,
-        age: Union[Age, str] = None,
+        age: Union[Age, str, None] = None,
         num: int = 50,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         """Fetches a chart, which holds at most 200 apps.
 
@@ -246,10 +248,11 @@ class GooglePlayClient:
         self,
         collection: Union[Collection, str] = Collection.TOP_FREE,
         category: Union[Category, str] = Category.APPLICATION,
-        age: Union[Age, str] = None,
+        age: Union[Age, str, None] = None,
         num: int = 50,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         return await self._arun(
             list_apps(collection, category, age, num, self._locale(lang, country))
@@ -258,18 +261,18 @@ class GooglePlayClient:
     def reviews(
         self,
         app_id: str,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
         sort: Sort = Sort.NEWEST,
         num: int = 100,
-        pagination_token: str = None,
-        *,
-        score: int = None,
-        sentiment: Union[ReviewSentiment, str] = None,
-        device_type: Union[DeviceType, str] = None,
-        keyword: str = None,
-        device_codename: str = None,
-        app_version_code: int = None,
+        pagination_token: Optional[str] = None,
+        score: Optional[int] = None,
+        sentiment: Union[ReviewSentiment, str, None] = None,
+        device_type: Union[DeviceType, str, None] = None,
+        keyword: Optional[str] = None,
+        device_codename: Optional[str] = None,
+        app_version_code: Optional[int] = None,
     ) -> tuple[List[Review], Optional[str]]:
         """Fetches a page of 1 to 4500 reviews and the token of the next page.
 
@@ -314,18 +317,18 @@ class GooglePlayClient:
     async def areviews(
         self,
         app_id: str,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
         sort: Sort = Sort.NEWEST,
         num: int = 100,
-        pagination_token: str = None,
-        *,
-        score: int = None,
-        sentiment: Union[ReviewSentiment, str] = None,
-        device_type: Union[DeviceType, str] = None,
-        keyword: str = None,
-        device_codename: str = None,
-        app_version_code: int = None,
+        pagination_token: Optional[str] = None,
+        score: Optional[int] = None,
+        sentiment: Union[ReviewSentiment, str, None] = None,
+        device_type: Union[DeviceType, str, None] = None,
+        keyword: Optional[str] = None,
+        device_codename: Optional[str] = None,
+        app_version_code: Optional[int] = None,
     ) -> tuple[List[Review], Optional[str]]:
         return await self._arun(
             fetch_reviews(
@@ -369,11 +372,13 @@ class GooglePlayClient:
             fetch_review_history(app_id, review_id, self._locale(None, None))
         )
 
-    def suggest(self, term: str, lang: str = None, country: str = None) -> List[str]:
+    def suggest(
+        self, term: str, *, lang: Optional[str] = None, country: Optional[str] = None
+    ) -> List[str]:
         return self._run(suggest_terms(term, self._locale(lang, country)))
 
     async def asuggest(
-        self, term: str, lang: str = None, country: str = None
+        self, term: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[str]:
         return await self._arun(suggest_terms(term, self._locale(lang, country)))
 
@@ -382,8 +387,9 @@ class GooglePlayClient:
         app_id: str,
         cluster: Union[AppCluster, str] = AppCluster.SIMILAR,
         num: int = 20,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         """Fetches the apps that Google Play shows with an app.
 
@@ -398,15 +404,21 @@ class GooglePlayClient:
         app_id: str,
         cluster: Union[AppCluster, str] = AppCluster.SIMILAR,
         num: int = 20,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         return await self._arun(
             fetch_similar(app_id, cluster, num, self._locale(lang, country))
         )
 
     def developer_apps(
-        self, developer_id: str, num: int = 20, lang: str = None, country: str = None
+        self,
+        developer_id: str,
+        num: int = 20,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         """Fetches the apps of a developer.
 
@@ -419,14 +431,19 @@ class GooglePlayClient:
         return self._run(fetch_developer_apps(developer_id, num, self._locale(lang, country)))
 
     async def adeveloper_apps(
-        self, developer_id: str, num: int = 20, lang: str = None, country: str = None
+        self,
+        developer_id: str,
+        num: int = 20,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         return await self._arun(
             fetch_developer_apps(developer_id, num, self._locale(lang, country))
         )
 
     def developer(
-        self, developer_id: str, lang: str = None, country: str = None
+        self, developer_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> Optional[Developer]:
         """Fetches the profile of a developer by the numeric ID.
 
@@ -436,7 +453,7 @@ class GooglePlayClient:
         return self._run(fetch_developer(developer_id, self._locale(lang, country)))
 
     async def adeveloper(
-        self, developer_id: str, lang: str = None, country: str = None
+        self, developer_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> Optional[Developer]:
         return await self._arun(fetch_developer(developer_id, self._locale(lang, country)))
 
@@ -471,7 +488,9 @@ class GooglePlayClient:
     async def asitemap(self, file: str) -> List[SitemapEntry]:
         return await self._arun(fetch_sitemap(file))
 
-    def categories(self, lang: str = None, country: str = None) -> List[CategoryInfo]:
+    def categories(
+        self, *, lang: Optional[str] = None, country: Optional[str] = None
+    ) -> List[CategoryInfo]:
         """Fetches the categories in the menu of the store, with localized names.
 
         The menu depends on the country: some countries list the `FAMILY_*` themes and
@@ -480,17 +499,20 @@ class GooglePlayClient:
         """
         return self._run(fetch_categories(self._locale(lang, country)))
 
-    async def acategories(self, lang: str = None, country: str = None) -> List[CategoryInfo]:
+    async def acategories(
+        self, *, lang: Optional[str] = None, country: Optional[str] = None
+    ) -> List[CategoryInfo]:
         return await self._arun(fetch_categories(self._locale(lang, country)))
 
     def home(
         self,
         category: Union[Category, str] = Category.APPLICATION,
-        age: Union[Age, str] = None,
+        age: Union[Age, str, None] = None,
         device: Union[DeviceType, str] = DeviceType.PHONE,
         num: int = 20,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[HomeRow]:
         """Fetches the rows of a store page, at most `num`.
 
@@ -510,11 +532,12 @@ class GooglePlayClient:
     async def ahome(
         self,
         category: Union[Category, str] = Category.APPLICATION,
-        age: Union[Age, str] = None,
+        age: Union[Age, str, None] = None,
         device: Union[DeviceType, str] = DeviceType.PHONE,
         num: int = 20,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[HomeRow]:
         return await self._arun(
             fetch_home(category, age, device, num, self._locale(lang, country))
@@ -524,8 +547,9 @@ class GooglePlayClient:
         self,
         promotion: Union[Promotion, str],
         num: int = 50,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         """Fetches the apps of a promotion, for example of the games in pre-registration.
 
@@ -539,12 +563,15 @@ class GooglePlayClient:
         self,
         promotion: Union[Promotion, str],
         num: int = 50,
-        lang: str = None,
-        country: str = None,
+        *,
+        lang: Optional[str] = None,
+        country: Optional[str] = None,
     ) -> List[AppOverview]:
         return await self._arun(fetch_promotion(promotion, num, self._locale(lang, country)))
 
-    def events(self, app_id: str, lang: str = None, country: str = None) -> List[AppEvent]:
+    def events(
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
+    ) -> List[AppEvent]:
         """Fetches the events, offers and major updates that the page of an app announces.
 
         The list and the details take one request each. Google sometimes sends an empty
@@ -554,12 +581,12 @@ class GooglePlayClient:
         return self._run(fetch_events(app_id, self._locale(lang, country)))
 
     async def aevents(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[AppEvent]:
         return await self._arun(fetch_events(app_id, self._locale(lang, country)))
 
     def stories(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[EditorialStory]:
         """Fetches the stories by the editors of Google Play that feature an app.
 
@@ -570,12 +597,12 @@ class GooglePlayClient:
         return self._run(fetch_stories(app_id, self._locale(lang, country)))
 
     async def astories(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[EditorialStory]:
         return await self._arun(fetch_stories(app_id, self._locale(lang, country)))
 
     def device_details(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[DeviceDetails]:
         """Fetches the rating, the screenshots and the integrations for each type of device.
 
@@ -586,6 +613,6 @@ class GooglePlayClient:
         return self._run(fetch_device_details(app_id, self._locale(lang, country)))
 
     async def adevice_details(
-        self, app_id: str, lang: str = None, country: str = None
+        self, app_id: str, *, lang: Optional[str] = None, country: Optional[str] = None
     ) -> List[DeviceDetails]:
         return await self._arun(fetch_device_details(app_id, self._locale(lang, country)))

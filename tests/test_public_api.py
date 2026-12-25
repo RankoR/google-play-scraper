@@ -35,6 +35,22 @@ def test_the_twins_have_the_same_signature(name):
     assert inspect.signature(METHODS[name]) == inspect.signature(METHODS[f"a{name}"])
 
 
+def keyword_only(function):
+    parameters = inspect.signature(function).parameters.values()
+    return {item.name for item in parameters if item.kind == inspect.Parameter.KEYWORD_ONLY}
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_the_language_and_the_country_cannot_be_mixed_up(name):
+    names = set(inspect.signature(METHODS[name]).parameters)
+    assert names & {"lang", "country"} <= keyword_only(METHODS[name])
+
+
+def test_the_options_of_the_client_are_named():
+    names = set(inspect.signature(GooglePlayClient.__init__).parameters)
+    assert keyword_only(GooglePlayClient.__init__) == names - {"self"}
+
+
 @pytest.mark.parametrize("name", [name for name in SYNC if name != "suggest"])
 def test_every_method_is_documented(name):
     assert METHODS[name].__doc__

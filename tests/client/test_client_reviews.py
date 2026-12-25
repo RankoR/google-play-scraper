@@ -33,7 +33,8 @@ def test_a_folded_row_reads_the_same(play):
 def test_sends_the_order_the_page_and_the_locale(play):
     play.answer(reviews_rpc())
     play.reviews(
-        "com.example.app", "pt", "br", sort=Sort.HELPFULNESS, num=25, pagination_token="TOKEN"
+        "com.example.app", lang="pt", country="br",
+        sort=Sort.HELPFULNESS, num=25, pagination_token="TOKEN",
     )
     (request,) = play.requests
     assert request.params == {"rpcids": "UsvDTd", "hl": "pt", "gl": "br"}
@@ -186,7 +187,9 @@ def test_filters_that_google_ignores_or_rejects_need_no_request(play, filters, m
 
 
 def test_a_keyword_works_with_the_country_us_and_any_language(play):
-    play.answer(reviews_rpc()).reviews("com.example.app", "de", "US", keyword="gut")
+    play.answer(reviews_rpc()).reviews(
+        "com.example.app", lang="de", country="US", keyword="gut"
+    )
     assert play.requests[0].params["hl"] == "de"
 
 

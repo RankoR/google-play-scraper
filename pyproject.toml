@@ -32,9 +32,17 @@ classifiers = [
 ]
 dependencies = [
   "pydantic>=2.0",
-  "httpx>=0.27.0",
+  "httpx>=0.27.0,<1",
 ]
 dynamic = ["version"]
+
+[dependency-groups]
+dev = [
+  "mypy",
+  "pytest",
+  "pytest-cov",
+  "trustme",
+]
 
 [project.urls]
 Homepage = "https://pypi.org/project/play-store-scraper-ng/"
@@ -58,3 +66,9 @@ version = { attr = "google_play_scraper.__version__" }
 
 [tool.setuptools.package-data]
 google_play_scraper = ["py.typed"]
+
+[tool.mypy]
+packages = ["google_play_scraper"]
+disallow_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true

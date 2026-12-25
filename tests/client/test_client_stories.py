@@ -6,7 +6,9 @@ from tests.fixtures import EMPTY_PAGE, app_row_rpc, fold, page_link, put, rpc, s
 
 @pytest.mark.parametrize("entry", [story(), fold(story(), 0), fold(story(), 3)])
 def test_reads_a_story(play, entry):
-    (found,) = play.answer(app_row_rpc("yowZ5", entry)).stories("com.example.app", "pt", "br")
+    (found,) = play.answer(app_row_rpc("yowZ5", entry)).stories(
+        "com.example.app", lang="pt", country="br"
+    )
     assert found.model_dump(mode="json") == {
         "id": "mc_example",
         "url": "https://play.google.com/store/apps/editorial?id=mc_example",

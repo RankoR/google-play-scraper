@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 
 from google_play_scraper import ParsingError, Sort
-from tests.fixtures import review_row, reviews_rpc, rpc
+from tests.fixtures import fold, review_row, reviews_rpc, rpc
 
 
 def test_reads_reviews_and_the_token_of_the_next_page(play):
@@ -16,6 +16,11 @@ def test_reads_reviews_and_the_token_of_the_next_page(play):
     assert review.reply_text == "Example reply"
     assert review.reply_date == datetime.fromtimestamp(1_600_000_001)
     assert (review.thumbs_up, review.version) == (7, "1.0.0")
+
+
+def test_a_folded_row_reads_the_same(play):
+    (one, other), _ = play.answer(reviews_rpc(review_row(), fold(review_row(), 1))).reviews("x")
+    assert one == other
 
 
 def test_sends_the_order_the_page_and_the_locale(play):
@@ -51,7 +56,7 @@ def test_an_application_without_reviews(play, answer):
     assert play.answer(rpc("UsvDTd", answer)).reviews("com.example.app") == ([], None)
 
 
-@pytest.mark.parametrize("answer", [{}, "text", ["text"], [1], [{}]])
+@pytest.mark.parametrize("answer", [{}, "text", ["text"], [1]])
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
         play.answer(rpc("UsvDTd", answer)).reviews("com.example.app")

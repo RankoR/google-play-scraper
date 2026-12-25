@@ -7,6 +7,8 @@
 - When Google Play sends a localized description, `description` holds it.
 - An answer in an unknown format raises `ParsingError`. It was an empty list, or `AppNotFound` for
   application details. **Breaking**
+- Fields that Google sends in the folded form of a record are read. Most applications lost some of
+  their details, such as `updated` and `version`, without an error.
 - A missing or invalid optional value no longer fails the whole application or review page. Details
   of applications in pre-registration raised a `ValidationError` of pydantic. `installs` and
   `description` are `None` when Google sends none.

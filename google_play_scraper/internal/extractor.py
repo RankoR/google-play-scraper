@@ -9,25 +9,34 @@ from pydantic import HttpUrl, TypeAdapter, ValidationError
 _URL = TypeAdapter(HttpUrl)
 
 
-def at(value: Any, *path: int | str) -> Any:
-    """Follows a path of list indexes and object keys.
+def at(message: Any, *path: int) -> Any:
+    """Follows a path of field positions through nested messages.
+
+    Field `n` of a message is at index `n - 1` of its list. Google may instead fold
+    any run of fields into one object at the end of the list, keyed by the field
+    number: `["title", {"146": [...]}]`. Both forms are read at any depth.
 
     Returns `None` when a step is missing, null, or of another type.
     """
-    for key in path:
-        if isinstance(key, str):
-            value = value.get(key) if isinstance(value, dict) else None
-        elif isinstance(key, int):
-            in_range = isinstance(value, list) and 0 <= key < len(value)
-            value = value[key] if in_range else None
-        else:
+    for index in path:
+        message = _field(message, index)
+        if message is None:
             return None
-        if value is None:
-            return None
+    return message
+
+
+def _field(message: Any, index: int) -> Any:
+    if not isinstance(message, list):
+        return None
+    value = message[index] if index < len(message) else None
+    if message and isinstance(message[-1], dict):
+        folded = message[-1]
+        if value is None or value is folded:
+            return folded.get(str(index + 1))
     return value
 
 
-def items(value: Any, *path: int | str) -> list:
+def items(value: Any, *path: int) -> list:
     """Returns the list at a path, or an empty one when there is none."""
     found = at(value, *path)
     return found if isinstance(found, list) else []
@@ -118,9 +127,9 @@ class ElementSpec:
 
     def __init__(
             self,
-            path: list[int | str],
+            path: list[int],
             transformer: Optional[Callable[[Any], Any]] = None,
-            fallback_path: Optional[list[int | str]] = None
+            fallback_path: Optional[list[int]] = None
     ):
         self.path = path
         self.transformer = transformer
@@ -132,7 +141,7 @@ class ElementSpec:
             value = self._read(source, self.fallback_path)
         return value
 
-    def _read(self, source: Any, path: list[int | str]) -> Any:
+    def _read(self, source: Any, path: list[int]) -> Any:
         value = at(source, *path)
         if value is None or self.transformer is None:
             return value

@@ -15,6 +15,12 @@ def put(root, path, value):
     root[last] = value
 
 
+def fold(message, keep):
+    """Folds all fields after the first ones into one object, as Google often does."""
+    tail = enumerate(message[keep:], start=keep + 1)
+    return message[:keep] + [{str(number): value for number, value in tail if value is not None}]
+
+
 def image(url):
     return [None, 2, [1080, 1920], [None, None, url]]
 

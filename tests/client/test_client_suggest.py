@@ -27,7 +27,7 @@ def test_no_suggestions(play, answer):
     assert play.answer(rpc("IJ4APc", answer)).suggest("al") == []
 
 
-@pytest.mark.parametrize("answer", [["bad"], [["bad"]], [1], [[{}]]])
+@pytest.mark.parametrize("answer", [["bad"], [["bad"]], [1]])
 def test_an_unknown_format_is_an_error(play, answer):
     with pytest.raises(ParsingError):
         play.answer(rpc("IJ4APc", answer)).suggest("al")

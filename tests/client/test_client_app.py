@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 
 from google_play_scraper import AppNotFound, ParsingError
-from tests.fixtures import app_html, app_record, html_data, put
+from tests.fixtures import app_html, app_record, fold, html_data, put
 
 
 def app_with(play, *changes):
@@ -44,6 +44,15 @@ def test_reads_every_field(play):
     assert app.updated == datetime.fromtimestamp(1_600_000_000)
     assert app.version == "1.0.0"
     assert app.recent_changes == "Example changes"
+
+
+@pytest.mark.parametrize("keep", [0, 1, 60, 141])
+def test_a_folded_record_reads_the_same(play, keep):
+    record = app_record()
+    folded = fold(record, keep)
+    folded[-1]["146"] = fold(record[145], 0)
+    play.answer(app_html(record), app_html(folded))
+    assert play.app("com.example.app") == play.app("com.example.app")
 
 
 def test_requests_the_details_page_with_the_default_or_given_locale(play):

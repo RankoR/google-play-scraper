@@ -62,7 +62,7 @@ def read_sections(answer: Any) -> Optional[List[AppOverview]]:
 
 
 def read_featured(featured: Any) -> Optional[AppOverview]:
-    app_id = text(at(featured, 16, 3, "12", 0, 0)) or query_param(
+    app_id = text(at(featured, 16, 11, 0, 0)) or query_param(
         at(featured, 17, 0, 0, 4, 2), "id"
     )
     fields = extract_from_spec(at(featured, 16, 2), RECORD_SPECS)

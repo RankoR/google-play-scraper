@@ -1,7 +1,7 @@
 import pytest
 
 from google_play_scraper import Age, Category, Collection, ParsingError
-from tests.fixtures import EMPTY_PAGE, card, chart_rpc, rpc
+from tests.fixtures import EMPTY_PAGE, card, chart_rpc, fold, rpc
 
 
 def test_reads_the_cards(play):
@@ -16,6 +16,12 @@ def test_reads_the_cards(play):
     assert (one.free, one.price_text) == (True, "")
     assert one.summary == "Listed & great\r\nApp"
     assert (two.free, two.price_text) == (False, "$1.99")
+
+
+def test_a_folded_card_reads_the_same(play):
+    positional, folded = card("com.example.one"), fold(card("com.example.one"), 4)
+    one, other = play.answer(chart_rpc([positional, folded])).list()
+    assert one == other
 
 
 def test_sends_the_chart_and_the_locale(play):

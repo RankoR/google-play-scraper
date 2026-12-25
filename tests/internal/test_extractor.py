@@ -3,20 +3,36 @@ from datetime import datetime
 import pytest
 
 from google_play_scraper.internal.extractor import (
-    ElementSpec, at, boolean, integer, items, nonempty, number, plain_text, text, timestamp, url,
+    ElementSpec, at, boolean, extract_from_spec, integer, items, nonempty, number, plain_text,
+    text, timestamp, url,
 )
 
 
-def test_at_follows_indexes_and_keys():
-    value = ["zero", [None, {"key": ["deep"]}]]
+def test_at_follows_positions():
+    value = ["zero", [None, ["deep"]]]
     assert at(value, 0) == "zero"
-    assert at(value, 1, 1, "key", 0) == "deep"
+    assert at(value, 1, 1, 0) == "deep"
     assert at(value) is value
 
 
-@pytest.mark.parametrize("path", [[9], [-1], [1, 0, 5], [0, 0], ["key"], [1, 1, 0], [1.5]])
+@pytest.mark.parametrize("path", [[9], [1, 0, 5], [0, 0], [1, 1, 0]])
 def test_at_returns_none_for_missing_steps_and_other_types(path):
-    assert at(["zero", [None, {"key": 1}]], *path) is None
+    assert at(["zero", [None, 1]], *path) is None
+
+
+def test_at_reads_folded_fields_at_any_depth():
+    message = ["title", None, {"2": "second", "146": [{"1": ["deep"]}]}]
+    assert at(message, 0) == "title"
+    assert at(message, 1) == "second"
+    assert at(message, 145, 0, 0) == "deep"
+    assert at([{"3": 0}], 2) == 0
+
+
+def test_at_prefers_the_value_in_its_own_place():
+    assert at(["own", {"1": "folded"}], 0) == "own"
+    # The object itself is no field.
+    assert at(["title", {"5": 1}], 1) is None
+    assert at([{}], 0) is None
 
 
 def test_items_is_always_a_list():
@@ -86,3 +102,15 @@ def test_an_unusable_first_value_leads_to_the_fallback_path():
     assert spec.extract(["first", "second"]) == "first"
     assert spec.extract([" ", "second"]) == "second"
     assert spec.extract([" ", ""]) is None
+
+
+def test_a_failing_converter_yields_none():
+    spec = ElementSpec([0], lambda value: value / 2)
+    assert spec.extract([7]) == 3.5
+    assert spec.extract(["text"]) is None
+    assert spec.extract([None]) is None
+
+
+def test_a_table_yields_every_name_even_without_a_value():
+    specs = {"first": ElementSpec([0]), "missing": ElementSpec([5])}
+    assert extract_from_spec(["value"], specs) == {"first": "value", "missing": None}

@@ -10,7 +10,7 @@ from .exceptions import (
 )
 from .models import (
     AppDetails, AppOverview, DataSafety, DeclaredData, DescriptionTranslation, PermissionGroup,
-    Review, Sale,
+    Review, Sale, SigningCertificate,
 )
 
 # Library version (single-source versioning for packaging)
@@ -44,5 +44,6 @@ __all__ = [
     "PermissionGroup",
     "Review",
     "Sale",
+    "SigningCertificate",
     "__version__",
 ]

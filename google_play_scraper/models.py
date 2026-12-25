@@ -142,6 +142,15 @@ class PermissionGroup(BaseModel):
     permissions: List[str] = Field(default_factory=list)
 
 
+class SigningCertificate(BaseModel):
+    """Fingerprints of a certificate that signs the installed app.
+
+    Both are lowercase hexadecimal text without separators, as `apksigner` prints them.
+    """
+    sha1: str
+    sha256: str
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -174,8 +183,10 @@ class AppDetails(AppOverview):
     data_safety: Optional[DataSafety] = None
     # Empty when the app needs none, and for the few that Google sends no list for.
     permissions: List[PermissionGroup] = Field(default_factory=list)
+    signing_certificates: List[SigningCertificate] = Field(default_factory=list)
     # Whether the details come from the page of the website, which is read when Google
-    # refuses the details call. The page has no `data_safety`.
+    # refuses the details call. The page has no `data_safety` and no
+    # `signing_certificates`.
     from_web_page: bool = False
 
 

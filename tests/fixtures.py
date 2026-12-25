@@ -37,6 +37,14 @@ def permission_groups():
     ]
 
 
+def signing_certificate():
+    """Digests of an invented certificate: 19 zero bytes with `ff`, and 32 times `ab`."""
+    return [
+        [["AAAAAAAAAAAAAAAAAAAAAAAAAP8"]],
+        [["q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s"]],
+    ]
+
+
 def fold(message, keep):
     """Folds all fields after the first ones into one object, as Google often does."""
     tail = enumerate(message[keep:], start=keep + 1)
@@ -52,6 +60,7 @@ def app_record():
     root = []
     for path, value in [
         ([0, 0], "Example App"),
+        ([71, 0], [signing_certificate()]),
         ([72, 0, 1], "Line one<br>Line two"),
         ([73, 0, 1], "Example summary"),
         ([13], ["1,000+", 1000, 5000]),

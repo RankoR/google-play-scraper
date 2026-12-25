@@ -10,6 +10,7 @@ from .listing import RECORD_SPECS, read_fields, store_link
 from .operation import NOT_FOUND, HttpRequest, Locale, rpc_batch_request
 from .parser import ScriptDataParser, parse_rpc_batch
 from .permissions import read_permissions
+from .signing import read_signing_certificates
 from ..constants import Availability
 from ..exceptions import AppNotFound, GooglePlayError, ParsingError, RpcError
 from ..models import AppDetails, DescriptionTranslation
@@ -51,8 +52,8 @@ DETAIL_SPECS = {
 # Numbers of the record fields that are read here. A number is one higher than the
 # index of the field. An unknown number makes Google refuse the whole call.
 RECORD_FIELDS = [
-    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 73, 74, 75, 79, 80, 95, 96, 97, 100, 101,
-    141, 145, 146, 161,
+    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 72, 73, 74, 75, 79, 80, 95, 96, 97, 100,
+    101, 141, 145, 146, 161,
 ]
 
 # Without the option at index 22, Google rejects the whole call for field 145, the
@@ -118,6 +119,7 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
         offers_iap=offers_iap(at(record, 19)),
         data_safety=read_data_safety(record),
         permissions=read_permissions(record),
+        signing_certificates=read_signing_certificates(record),
         **fields,
     )
 

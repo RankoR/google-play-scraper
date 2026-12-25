@@ -134,7 +134,11 @@ class GooglePlayClient:
         lang: str = None,
         country: str = None,
     ) -> List[AppOverview]:
-        """Search apps. Play returns a single page, so `num` above ~30 gains nothing."""
+        """Searches apps, at most about 250 for a term.
+
+        When Google refuses the search call, the search page of the website is read
+        instead, which may hold fewer results.
+        """
         return self._run(search_apps(term, num, price, self._locale(lang, country)))
 
     async def asearch(

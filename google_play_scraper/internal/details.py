@@ -8,7 +8,7 @@ from .extractor import (
 from .listing import RECORD_SPECS, read_fields
 from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
-from ..exceptions import AppNotFound, ParsingError
+from ..exceptions import AppNotFound, HttpStatusError, ParsingError
 from ..models import AppDetails
 
 
@@ -51,7 +51,12 @@ DETAIL_SPECS = {
 def fetch_app(app_id: str, locale: Locale) -> Operation[AppDetails]:
     if not app_id:
         raise ValueError("app_id cannot be empty")
-    html = yield HttpRequest("GET", "/store/apps/details", {"id": app_id, **locale})
+    try:
+        html = yield HttpRequest("GET", "/store/apps/details", {"id": app_id, **locale})
+    except HttpStatusError as error:
+        if error.status_code == 404:
+            raise AppNotFound(f"App not found: {app_id}") from error
+        raise
     return parse_app_page(html, app_id)
 
 

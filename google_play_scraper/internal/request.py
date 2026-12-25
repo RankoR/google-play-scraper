@@ -4,7 +4,9 @@ from typing import Optional, Any, Dict
 
 import httpx
 
-from google_play_scraper.exceptions import GooglePlayError, AppNotFound, QuotaExceeded
+from google_play_scraper.exceptions import (
+    GooglePlayError, HttpStatusError, NetworkError, QuotaExceeded,
+)
 
 
 class Requester:
@@ -71,34 +73,12 @@ class Requester:
             headers: Optional[Dict[str, str]] = None
     ) -> str:
         self._wait_for_throttle()
-
-        url = f"{self.BASE_URL}{path}"
-        final_headers = self._headers.copy()
-        if headers:
-            final_headers.update(headers)
-
-        params = self.merge_locale_params(params)
-
+        arguments = self._arguments(method, path, params, data, headers)
         try:
-            response = self._session.request(
-                method=method,
-                url=url,
-                params=params,
-                data=data,
-                headers=final_headers
-            )
-            response.raise_for_status()
-            return response.text
-
-        except httpx.HTTPStatusError as e:
-            code = e.response.status_code
-            if code == 404:
-                raise AppNotFound(f"App not found: {url}") from e
-            if code == 429 or code == 503:
-                raise QuotaExceeded("Too many requests or server unavailable.") from e
-            raise GooglePlayError(f"HTTP Error {code}") from e
-        except httpx.RequestError as e:
-            raise GooglePlayError(f"Network error: {str(e)}") from e
+            response = self._session.request(**arguments)
+        except httpx.RequestError as error:
+            raise NetworkError(f"Network error: {error}") from error
+        return self._body(response)
 
     async def arequest(
             self,
@@ -112,33 +92,39 @@ class Requester:
             raise GooglePlayError("Async session is not configured for this Requester")
 
         await self._await_for_throttle()
-
-        url = f"{self.BASE_URL}{path}"
-        final_headers = self._headers.copy()
-        if headers:
-            final_headers.update(headers)
-
-        params = self.merge_locale_params(params)
-
+        arguments = self._arguments(method, path, params, data, headers)
         try:
-            response = await self._async_session.request(
-                method=method,
-                url=url,
-                params=params,
-                data=data,
-                headers=final_headers,
-            )
+            response = await self._async_session.request(**arguments)
+        except httpx.RequestError as error:
+            raise NetworkError(f"Network error: {error}") from error
+        return self._body(response)
+
+    def _arguments(
+            self,
+            method: str,
+            path: str,
+            params: Optional[Dict[str, Any]],
+            data: Any,
+            headers: Optional[Dict[str, str]],
+    ) -> Dict[str, Any]:
+        return {
+            "method": method,
+            "url": f"{self.BASE_URL}{path}",
+            "params": self.merge_locale_params(params),
+            "data": data,
+            "headers": {**self._headers, **(headers or {})},
+        }
+
+    @staticmethod
+    def _body(response: httpx.Response) -> str:
+        try:
             response.raise_for_status()
-            return response.text
-        except httpx.HTTPStatusError as e:
-            code = e.response.status_code
-            if code == 404:
-                raise AppNotFound(f"App not found: {url}") from e
-            if code == 429 or code == 503:
-                raise QuotaExceeded("Too many requests or server unavailable.") from e
-            raise GooglePlayError(f"HTTP Error {code}") from e
-        except httpx.RequestError as e:
-            raise GooglePlayError(f"Network error: {str(e)}") from e
+        except httpx.HTTPStatusError as error:
+            code = error.response.status_code
+            if code in (429, 503):
+                raise QuotaExceeded("Too many requests or server unavailable.") from error
+            raise HttpStatusError(code) from error
+        return response.text
 
     def get(
             self,

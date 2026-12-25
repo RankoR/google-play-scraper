@@ -13,7 +13,13 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, TypeVar
 
+from ..exceptions import HttpStatusError, ParsingError, RpcError
+
 T = TypeVar("T")
+
+# Google Play refused or changed one call, so another way may still give the data.
+# After a rate limit or without a connection, more requests make no sense.
+ENDPOINT_FAILURES = (RpcError, HttpStatusError, ParsingError)
 
 RPC_PATH = "/_/PlayStoreUi/data/batchexecute"
 

@@ -9,6 +9,10 @@
 - When Google Play sends a localized description, `description` holds it.
 - An answer in an unknown format raises `ParsingError`. It was an empty list, or `AppNotFound` for
   application details. **Breaking**
+- `search()` returns up to about 250 results. It stopped at about 30, whatever `num` was. An empty
+  term raises `ValueError`.
+- New errors `NetworkError` and `HttpStatusError` with the status in `status_code`; both are a
+  `GooglePlayError` as before. HTTP status 404 is an `AppNotFound` only for application details.
 - A call that Google Play rejects raises the new `RpcError` with the status in `code`. It was an
   empty list. **Breaking**
 - `reviews()` accepts a `num` from 1 to 4500, the most that Google allows, and raises `ValueError`

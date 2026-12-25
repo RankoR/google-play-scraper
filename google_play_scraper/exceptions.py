@@ -15,6 +15,21 @@ class QuotaExceeded(GooglePlayError):
     """Raised when Google blocks the request (429/503)."""
 
 
+class NetworkError(GooglePlayError):
+    """Raised when the connection fails or times out."""
+
+
+class HttpStatusError(GooglePlayError):
+    """Raised for any other HTTP status than success, with the number in `status_code`."""
+
+    def __init__(self, status_code: int):
+        super().__init__(status_code)
+        self.status_code = status_code
+
+    def __str__(self) -> str:
+        return f"HTTP Error {self.status_code}"
+
+
 class RpcError(GooglePlayError):
     """Raised when Google Play rejects a call that arrived with HTTP status 200.
 

@@ -2,7 +2,10 @@ import logging
 
 from .client import GooglePlayClient
 from .constants import Category, Collection, Sort, Age
-from .exceptions import GooglePlayError, AppNotFound, ParsingError, QuotaExceeded, RpcError
+from .exceptions import (
+    AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
+    RpcError,
+)
 from .models import AppDetails, AppOverview, Review
 
 # Library version (single-source versioning for packaging)
@@ -19,6 +22,8 @@ __all__ = [
     "Age",
     "GooglePlayError",
     "AppNotFound",
+    "HttpStatusError",
+    "NetworkError",
     "ParsingError",
     "QuotaExceeded",
     "RpcError",

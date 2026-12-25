@@ -122,6 +122,15 @@ def search_html(*sections):
     return html_data(ds4=[[None, list(sections)], ["TRACKING"]])
 
 
+def search_rpc(*sections):
+    return rpc("lGYRle", [[None, list(sections)], ["TRACKING"]])
+
+
+def next_page_rpc(section):
+    """A page after the first one, for every method with several pages."""
+    return rpc("qnKhOb", [section])
+
+
 def rpc(rpc_id, answer):
     return json.dumps([["wrb.fr", rpc_id, json.dumps(answer), None, None, None, "generic"]])
 

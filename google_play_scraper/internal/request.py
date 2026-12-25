@@ -25,10 +25,8 @@ def _leads_to_captcha(response: httpx.Response) -> bool:
     """
     if not response.has_redirect_location:
         return False
-    try:
-        return httpx.URL(response.headers["Location"]).path.startswith("/sorry/")
-    except httpx.InvalidURL:
-        return False
+    # httpx has already rejected an invalid address as a failed request.
+    return httpx.URL(response.headers["Location"]).path.startswith("/sorry/")
 
 
 def _unpack(content: bytes) -> str:
@@ -49,7 +47,7 @@ class Requester:
     def __init__(
             self,
             session: httpx.Client,
-            throttle: Optional[int],
+            throttle: Optional[float],
             default_lang: str,
             default_country: str,
             async_session: Optional[httpx.AsyncClient] = None,

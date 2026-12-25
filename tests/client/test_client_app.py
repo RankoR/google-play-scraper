@@ -262,6 +262,8 @@ def test_the_legal_address_stands_in_for_a_missing_contact_address(play):
 def test_a_developer_with_little_or_no_legal_data(play):
     app = app_with(play, ([69, 4], ["Example Corp"]))
     assert app.developer_legal == DeveloperLegalInfo(name="Example Corp")
+    app = app_with(play, ([69, 4], [None, ["legal@example.test"]]))
+    assert app.developer_legal is None
     app = app_with(play, ([69, 4], None), ([69, 2], None))
     assert app.developer_legal is app.developer_address is None
 

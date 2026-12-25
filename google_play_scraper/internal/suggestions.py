@@ -11,16 +11,8 @@ from ..exceptions import ParsingError
 
 def suggest_terms(term: str, locale: Locale) -> Operation[List[str]]:
     check_text("term", term)
-    params = {
-        "bl": "boq_playuiserver_20190903.08_p0",
-        "authuser": "0",
-        "soc-app": "121",
-        "soc-platform": "1",
-        "soc-device": "1",
-        "rt": "c",
-    }
     arguments = [[None, [term], [10], [2], 4]]
-    return parse_suggestions((yield rpc_request("IJ4APc", arguments, locale, params)))
+    return parse_suggestions((yield rpc_request("IJ4APc", arguments, locale)))
 
 
 def parse_suggestions(body: str) -> List[str]:

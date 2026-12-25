@@ -14,10 +14,6 @@ class ScriptDataParser:
     # Regex to extract the JSON data value
     _VALUE_REGEX = re.compile(r"data:([\s\S]*?), sideChannel: {}}\);</")
 
-    # For Service Requests (RPC responses)
-    _SERVICE_REGEX = re.compile(r"; var AF_dataServiceRequests[\s\S]*?; var AF_initDataChunkQueue")
-    _SERVICE_VALUE_REGEX = re.compile(r"{'ds:[\s\S]*}}")
-
     @classmethod
     def parse(cls, html_response: str) -> dict[str, list | dict]:
         """
@@ -26,7 +22,6 @@ class ScriptDataParser:
         """
         data_map = {}
 
-        # 1. Parse standard AF_initDataCallback
         matches = cls._SCRIPT_REGEX.findall(html_response)
         for match in matches:
             key_m = cls._KEY_REGEX.search(match)
@@ -39,18 +34,6 @@ class ScriptDataParser:
                     data_map[key] = data
                 except json.JSONDecodeError:
                     continue
-
-        # 2. Parse service requests (found in some dynamic pages)
-        service_match = cls._SERVICE_REGEX.search(html_response)
-        if service_match:
-            val_m = cls._SERVICE_VALUE_REGEX.search(service_match.group(0))
-            if val_m:
-                # The service request data is often raw JS object syntax, not valid JSON
-                # (e.g. single quotes). However, Google usually sends valid JSON structure
-                # inside the value regex. If it fails, we skip.
-                # In the Node lib, they use `eval`. In Python, we must be careful.
-                # Usually, this is handled by batchexecute response parsing separately.
-                pass
 
         return data_map
 

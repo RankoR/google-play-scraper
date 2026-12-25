@@ -11,7 +11,7 @@ transfer, so paging and fallbacks behave the same in both clients.
 import json
 from collections.abc import Generator
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, TypeVar
+from typing import Any, Dict, List, TypeVar
 
 from ..exceptions import HttpStatusError, ParsingError, RpcError
 
@@ -36,7 +36,6 @@ class HttpRequest:
     path: str
     params: Dict[str, Any]
     data: Any = None
-    headers: Optional[Dict[str, str]] = None
     # Whether the answer depends on the language and the country.
     localized: bool = True
 
@@ -44,10 +43,8 @@ class HttpRequest:
 Operation = Generator[HttpRequest, str, T]
 
 
-def rpc_request(
-    rpc_id: str, arguments: Any, locale: Locale, params: Optional[Dict[str, str]] = None
-) -> HttpRequest:
-    return _rpc_request(rpc_id, {"generic": arguments}, {**locale, **(params or {})})
+def rpc_request(rpc_id: str, arguments: Any, locale: Locale) -> HttpRequest:
+    return _rpc_request(rpc_id, {"generic": arguments}, locale)
 
 
 def rpc_batch_request(rpc_id: str, calls: List[Any], locale: Locale) -> HttpRequest:

@@ -11,9 +11,7 @@ def test_reads_the_terms(play):
 def test_sends_the_term_and_the_locale(play):
     play.answer(suggestions_rpc()).suggest('a "term"', lang="pt", country="br")
     (request,) = play.requests
-    assert request.params["rpcids"] == "IJ4APc"
-    assert (request.params["hl"], request.params["gl"]) == ("pt", "br")
-    assert (request.params["soc-app"], request.params["rt"]) == ("121", "c")
+    assert request.params == {"rpcids": "IJ4APc", "hl": "pt", "gl": "br"}
     assert request.calls[0].arguments == [[None, ['a "term"'], [10], [2], 4]]
 
 

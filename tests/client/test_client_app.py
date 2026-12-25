@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from google_play_scraper import AppNotFound, ParsingError
+from google_play_scraper import AppNotFound, Availability, ParsingError
 from tests.fixtures import app_html, app_record, fold, html_data, put
 
 
@@ -29,7 +29,7 @@ def test_reads_every_field(play):
     assert app.histogram == {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5}
     assert (app.installs, app.min_installs, app.max_installs) == ("1,000+", 1000, 5000)
     assert (app.price, app.currency, app.price_text, app.free) == (1.99, "USD", "$1.99", False)
-    assert app.available is True
+    assert (app.available, app.availability) == (True, Availability.AVAILABLE)
     assert app.offers_iap is True
     assert app.android_version == "7.0"
     assert app.developer == "Example Developer"
@@ -117,6 +117,24 @@ def test_text_fields_are_plain_and_prefer_the_localized_description(play):
 )
 def test_in_app_purchases(play, slot, expected):
     assert app_with(play, ([19], slot)).offers_iap is expected
+
+
+@pytest.mark.parametrize(
+    "status, available, availability",
+    [
+        ([2], True, "available"),
+        ([1], False, "pre_registration"),
+        ([1, None, ["Coming soon"]], False, "pre_registration"),
+        ([], False, "unavailable"),
+        ([3], None, None),
+        (["?"], None, None),
+        (7, None, None),
+        (None, None, None),
+    ],
+)
+def test_availability(play, status, available, availability):
+    app = app_with(play, ([18], status))
+    assert (app.available, app.availability) == (available, availability)
 
 
 @pytest.mark.parametrize(

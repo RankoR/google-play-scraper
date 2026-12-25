@@ -1,7 +1,7 @@
 import logging
 
 from .client import GooglePlayClient
-from .constants import Category, Collection, Sort, Age
+from .constants import Age, Availability, Category, Collection, Sort
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
     RpcError,
@@ -20,6 +20,7 @@ __all__ = [
     "Collection",
     "Sort",
     "Age",
+    "Availability",
     "GooglePlayError",
     "AppNotFound",
     "HttpStatusError",

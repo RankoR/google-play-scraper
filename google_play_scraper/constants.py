@@ -84,3 +84,12 @@ class Age(StrEnum):
     FIVE_UNDER = "AGE_RANGE1"
     SIX_EIGHT = "AGE_RANGE2"
     NINE_UP = "AGE_RANGE3"
+
+
+class Availability(StrEnum):
+    """Whether an application can be installed in the requested country."""
+    AVAILABLE = "available"
+    # Announced, and nobody can install it yet.
+    PRE_REGISTRATION = "pre_registration"
+    # The page exists, but the application is not offered.
+    UNAVAILABLE = "unavailable"

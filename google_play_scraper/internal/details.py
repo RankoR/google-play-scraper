@@ -8,6 +8,7 @@ from .extractor import (
 from .listing import RECORD_SPECS, read_fields
 from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
+from ..constants import Availability
 from ..exceptions import AppNotFound, HttpStatusError, ParsingError
 from ..models import AppDetails
 
@@ -20,6 +21,13 @@ def read_screenshots(images: Any) -> list:
     return [link for image in items(images) if (link := url(at(image, 3, 2)))]
 
 
+def read_availability(status: Any) -> Optional[Availability]:
+    if status == []:
+        return Availability.UNAVAILABLE
+    codes = {1: Availability.PRE_REGISTRATION, 2: Availability.AVAILABLE}
+    return codes.get(integer(at(status, 0)))
+
+
 DETAIL_SPECS = {
     "installs": ElementSpec([13, 0], text),
     "min_installs": ElementSpec([13, 1]),
@@ -29,7 +37,7 @@ DETAIL_SPECS = {
     "histogram": ElementSpec([51, 1], read_histogram),
     "price": ElementSpec([57, 0, 0, 0, 0, 1, 0, 0], lambda micros: micros / 1_000_000),
     "currency": ElementSpec([57, 0, 0, 0, 0, 1, 0, 1], text),
-    "available": ElementSpec([18, 0], bool),
+    "availability": ElementSpec([18], read_availability),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
     "developer_email": ElementSpec([69, 1, 0], text),
     "developer_website": ElementSpec([69, 0, 5, 2], url),
@@ -74,8 +82,10 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
     fields = read_fields(record, {**RECORD_SPECS, **DETAIL_SPECS})
     if fields["title"] is None:
         raise ParsingError(f"Unexpected app response: no title for {app_id}")
+    availability = fields["availability"]
     return AppDetails(
         app_id=app_id,
+        available=availability and availability == Availability.AVAILABLE,
         screenshots=read_screenshots(at(record, 78, 0)),
         offers_iap=offers_iap(at(record, 19)),
         **fields,

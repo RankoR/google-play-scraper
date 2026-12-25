@@ -4,6 +4,8 @@ from typing import Optional, Dict, List, Any
 from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
+from .constants import Availability
+
 
 # -- Helpers for Validators --
 
@@ -78,7 +80,10 @@ class AppDetails(AppOverview):
     histogram: CoercedHistogram = Field(default_factory=dict)
     currency: Optional[str] = None
     price: CoercedFloat = 0.0
-    available: CoercedBool = True
+    # `None` when Google sends no status, or one that this version does not know.
+    # `available` is `False` in pre-registration; `availability` tells them apart.
+    available: Optional[bool] = None
+    availability: Optional[Availability] = None
     offers_iap: CoercedBool = False
     android_version: Optional[str] = None
     developer_email: Optional[str] = None

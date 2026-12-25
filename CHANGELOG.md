@@ -27,6 +27,8 @@
 - A missing or invalid optional value no longer fails the whole application or review page. Details
   of applications in pre-registration raised a `ValidationError` of pydantic. `installs` and
   `description` are `None` when Google sends none.
+- `available` is `False` for applications in pre-registration, and `None` when Google sends no
+  known status. It was `True` for both. The new `availability` tells the cases apart. **Breaking**
 - `developer_id` is URL-decoded, and `developer_address` falls back to the address of the legal
   entity.
 - `ParsingError` and `QuotaExceeded` can be imported from `google_play_scraper`.

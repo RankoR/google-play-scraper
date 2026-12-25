@@ -13,6 +13,7 @@ RPC_METHODS = {
     "categories": ((), "KT5WVe"),
     "developer": (("1000000000000000001",), "Ws7gDc"),
     "developer_apps": (("1000000000000000001",), "MRTdke"),
+    "home": ((), "w3QCWb"),
     "list": ((), "vyAe2"),
     "review": (("com.example.app", "review-1"), "oCPfdb"),
     "reviews": (("com.example.app",), "UsvDTd"),

@@ -335,6 +335,20 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def home_row(title, *app_ids):
+    return put(cluster(*app_ids), [21, 1, 0], title)
+
+
+def home_chart_block():
+    """The section of a store page that links the charts."""
+    return put([], [27, 3], "Top charts")
+
+
+def home_rpc(*sections, token=None, rpc_id="w3QCWb"):
+    page = [None, list(sections), None, [None, token], False, ["TRACKING"]]
+    return rpc(rpc_id, [page])
+
+
 def menu_link(path, name):
     return [6, [path, name, None, None, None, False], name]
 

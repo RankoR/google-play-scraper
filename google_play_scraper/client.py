@@ -11,6 +11,7 @@ from .internal.categories import fetch_categories
 from .internal.charts import list_apps
 from .internal.clusters import fetch_similar
 from .internal.developers import fetch_developer, fetch_developer_apps
+from .internal.home import fetch_home
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.request import Requester
 from .internal.review_history import fetch_review, fetch_review_history
@@ -19,7 +20,8 @@ from .internal.search import search_apps
 from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
 from .internal.suggestions import suggest_terms
 from .models import (
-    AppDetails, AppOverview, CategoryInfo, Developer, Review, ReviewVersion, SitemapEntry,
+    AppDetails, AppOverview, CategoryInfo, Developer, HomeRow, Review, ReviewVersion,
+    SitemapEntry,
 )
 
 T = TypeVar("T")
@@ -444,3 +446,40 @@ class GooglePlayClient:
 
     async def acategories(self, lang: str = None, country: str = None) -> List[CategoryInfo]:
         return await self._arun(fetch_categories(self._locale(lang, country)))
+
+    def home(
+        self,
+        category: Union[Category, str] = Category.APPLICATION,
+        age: Union[Age, str] = None,
+        device: Union[DeviceType, str] = DeviceType.PHONE,
+        num: int = 20,
+        lang: str = None,
+        country: str = None,
+    ) -> List[HomeRow]:
+        """Fetches the rows of a store page, at most `num`.
+
+        `Category.APPLICATION` and `Category.GAME` are the two home pages. Any other
+        category has a page only for phones, and a PC has only `Category.GAME`. `age`
+        works only with `Category.FAMILY` on the page for phones.
+
+        Google composes these pages anew for each visit. The rows, their order and their
+        apps change between two calls, depend on the country, and may depend on the
+        region of the caller. Do not use them as a ranking; `list()` reads the charts.
+
+        The result is empty for a category whose page has no rows, such as a `FAMILY_*`
+        theme. Google rejects an unknown category with an `RpcError`.
+        """
+        return self._run(fetch_home(category, age, device, num, self._locale(lang, country)))
+
+    async def ahome(
+        self,
+        category: Union[Category, str] = Category.APPLICATION,
+        age: Union[Age, str] = None,
+        device: Union[DeviceType, str] = DeviceType.PHONE,
+        num: int = 20,
+        lang: str = None,
+        country: str = None,
+    ) -> List[HomeRow]:
+        return await self._arun(
+            fetch_home(category, age, device, num, self._locale(lang, country))
+        )

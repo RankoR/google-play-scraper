@@ -356,3 +356,13 @@ class CategoryInfo(BaseModel):
     # `Category.GAME` for a category of games, and `Category.FAMILY` for a theme of the
     # kids category.
     parent: Union[Category, str, None] = None
+
+
+class HomeRow(BaseModel):
+    """A row of apps on a page of the store."""
+    # Localized.
+    title: str
+    # In the order of the store, at most 50. Empty when Google sends the row without any.
+    apps: List[AppOverview] = Field(default_factory=list)
+    # Page with the full list, when the row has one.
+    more_url: Optional[HttpUrl] = None

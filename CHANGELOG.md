@@ -19,6 +19,8 @@
   missing review raises the new `ReviewNotFound`.
 - New methods `sitemap_index()` and `sitemap()` for the sitemaps of the whole catalogue.
 - New method `categories()` for the menu of the store, with localized names.
+- New method `home()` for the rows of the home pages and the category pages, also for the store
+  of another device type.
 - `app()` uses the same call as `apps()`. The page of the website is read only when Google refuses it;
   `from_web_page` tells that. An ID with a space raises `ValueError`.
 - The results of `search()` and `list()` have `genre`, `installs`, `content_rating`,

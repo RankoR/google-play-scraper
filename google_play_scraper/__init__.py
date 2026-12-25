@@ -11,7 +11,7 @@ from .exceptions import (
 )
 from .models import (
     AppDetails, AppOverview, CategoryInfo, ChartRank, ChildrenAudience, DataSafety,
-    DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, PcVersion, PermissionGroup, Review,
+    DeclaredData, DescriptionTranslation, Developer, DeveloperLegalInfo, HomeRow, PcVersion, PermissionGroup, Review,
     ReviewAnswer, ReviewVersion, Sale, SigningCertificate, SitemapEntry, SystemRequirement, Tag, TeacherNote,
 )
 
@@ -55,6 +55,7 @@ __all__ = [
     "DescriptionTranslation",
     "Developer",
     "DeveloperLegalInfo",
+    "HomeRow",
     "PcVersion",
     "PermissionGroup",
     "Review",

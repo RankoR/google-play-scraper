@@ -1,10 +1,12 @@
 from datetime import datetime
-from typing import Optional, Dict, List, Any
+from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
-from .constants import Availability, DataCategory, DataPurpose, DataType, WearOsSupport
+from .constants import (
+    Age, Availability, Category, DataCategory, DataPurpose, DataType, WearOsSupport,
+)
 
 
 # -- Helpers for Validators --
@@ -166,6 +168,39 @@ class PcVersion(BaseModel):
     requirements: List[SystemRequirement] = Field(default_factory=list)
 
 
+class ChartRank(BaseModel):
+    """Position of an app in a chart of the requested country."""
+    rank: int
+    # Localized name, for example `top free social`.
+    chart: str
+
+
+class Tag(BaseModel):
+    """Label that Google Play gives a game, for example `Match 3`."""
+    # Does not depend on the language, for example `/m/01z747`.
+    id: Optional[str] = None
+    name: str
+    # Set when the tag stands for a category.
+    category: Union[Category, str, None] = None
+    # Store page with other apps for the tag: a category or a search.
+    url: Optional[HttpUrl] = None
+
+
+class TeacherNote(BaseModel):
+    """One heading of the reasons why teachers approved an app."""
+    title: str
+    points: List[str] = Field(default_factory=list)
+
+
+class ChildrenAudience(BaseModel):
+    """What the page of an app says about children as an audience."""
+    # Localized, for example `Ages up to 12`.
+    ages: str
+    age_ranges: List[Age] = Field(default_factory=list)
+    teacher_approved: bool = False
+    teacher_notes: List[TeacherNote] = Field(default_factory=list)
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -207,9 +242,21 @@ class AppDetails(AppOverview):
     wear_os: Optional[WearOsSupport] = None
     # The version that Google Play offers in the requested country.
     pc_version: Optional[PcVersion] = None
+    # For the apps where Google Play shows a position.
+    chart_rank: Optional[ChartRank] = None
+    # Google Play gives tags to games only, and not to all of them.
+    tags: List[Tag] = Field(default_factory=list)
+    # Localized parts of the content rating, for example `Violence, Blood` and
+    # `Users Interact, In-App Purchases`.
+    content_descriptors: Optional[str] = None
+    interactive_elements: Optional[str] = None
+    # `None` when children are no audience of the app.
+    children: Optional[ChildrenAudience] = None
+    # Whether the page has the badge for apps of a government.
+    is_government: Optional[bool] = None
     # Whether the details come from the page of the website, which is read when Google
     # refuses the details call. The page has no `data_safety`, `signing_certificates`,
-    # `countries` and `wear_os`.
+    # `countries`, `wear_os` and notes by teachers.
     from_web_page: bool = False
 
 

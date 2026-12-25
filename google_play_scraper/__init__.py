@@ -10,8 +10,9 @@ from .exceptions import (
     RpcError,
 )
 from .models import (
-    AppDetails, AppOverview, DataSafety, DeclaredData, DescriptionTranslation, PcVersion,
-    PermissionGroup, Review, Sale, SigningCertificate, SystemRequirement,
+    AppDetails, AppOverview, ChartRank, ChildrenAudience, DataSafety, DeclaredData,
+    DescriptionTranslation, PcVersion, PermissionGroup, Review, Sale, SigningCertificate,
+    SystemRequirement, Tag, TeacherNote,
 )
 
 # Library version (single-source versioning for packaging)
@@ -40,6 +41,8 @@ __all__ = [
     "RpcError",
     "AppDetails",
     "AppOverview",
+    "ChartRank",
+    "ChildrenAudience",
     "DataSafety",
     "DeclaredData",
     "DescriptionTranslation",
@@ -49,5 +52,7 @@ __all__ = [
     "Sale",
     "SigningCertificate",
     "SystemRequirement",
+    "Tag",
+    "TeacherNote",
     "__version__",
 ]

@@ -2,6 +2,7 @@
 
 from typing import List, Union
 
+from .arguments import AGE_CODES
 from .extractor import at
 from .listing import lacks_sections, read_cards
 from .operation import Locale, Operation, rpc_request
@@ -9,8 +10,6 @@ from .parser import parse_rpc_response
 from ..constants import Age, Category, Collection
 from ..exceptions import ParsingError
 from ..models import AppOverview
-
-AGE_CODES = {Age.FIVE_UNDER: 2, Age.SIX_EIGHT: 3, Age.NINE_UP: 4}
 
 
 def list_apps(

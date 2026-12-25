@@ -50,6 +50,10 @@ def test_reads_every_field(play):
     assert str(app.privacy_policy) == "https://example.test/privacy"
     assert (app.genre, app.genre_id) == ("Tools", "TOOLS")
     assert app.content_rating == "Everyone"
+    assert app.content_descriptors == "Violence, Blood"
+    assert app.interactive_elements == "Users Interact"
+    assert (app.chart_rank.rank, app.chart_rank.chart) == (12, "top free tools")
+    assert app.is_government is True
     assert app.released == "January 1, 2020"
     assert app.updated == datetime.fromtimestamp(1_600_000_000)
     assert app.version == "1.0.0"
@@ -191,9 +195,9 @@ def test_a_sale_without_a_discount_and_an_end(play):
     assert sale.model_dump(exclude_none=True) == {"original_price": 1.99}
 
 
-def test_a_missing_declaration_about_ads_or_play_pass_is_a_no(play):
-    app = app_with(play, ([48], None), ([94], None), ([19], [None, [True]]))
-    assert (app.contains_ads, app.in_play_pass) == (False, False)
+def test_a_missing_badge_is_a_no(play):
+    app = app_with(play, ([48], None), ([94], None), ([168], None), ([19], [None, [True]]))
+    assert (app.contains_ads, app.in_play_pass, app.is_government) == (False, False, False)
     # The form for an application in pre-registration, without prices yet.
     assert (app.offers_iap, app.in_app_price_range) == (True, None)
 

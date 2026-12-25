@@ -45,6 +45,34 @@ def signing_certificate():
     ]
 
 
+def page_link(path):
+    """The form in which Google Play sends a link to a page of the store."""
+    return [None, None, None, None, [None, None, path]]
+
+
+def tags():
+    puzzle = page_link("/store/apps/category/GAME_PUZZLE")
+    match_three = page_link("/store/search?q=Match+3+games&c=apps")
+    return [
+        [[["Puzzle", puzzle, "GAME_PUZZLE", "/m/example1"]]],
+        [["Match 3", match_three, None, "/genome/example2"]],
+    ]
+
+
+def children_audience():
+    ranges = [[3, page_link("/example")], [4, page_link("/example")]]
+    return [2, "6-12", "Ages 6-12", "Approved by teachers for: Ages 6-12", None, None, 1, ranges]
+
+
+def teacher_notes():
+    return [
+        ["Appropriate for", ["Ages 6-12"]],
+        None,
+        ["Learning", ["Numbers", "Letters"]],
+        [["Content may vary", ["Made by users"]]],
+    ]
+
+
 def fold(message, keep):
     """Folds all fields after the first ones into one object, as Google often does."""
     tail = enumerate(message[keep:], start=keep + 1)
@@ -94,6 +122,13 @@ def app_record():
         ([145, 0, 1, 0], 1_600_000_000),
         ([144, 1, 1], "Example changes"),
         ([160, 0], data_safety_declaration()),
+        ([9, 2, 1], "Violence, Blood"),
+        ([9, 3, 1], "Users Interact"),
+        ([58], ["top free tools", [], "#12"]),
+        ([111], children_audience()),
+        ([116], teacher_notes()),
+        ([118], tags()),
+        ([168], [[1]]),
         ([84, 4], [["DE", "Germany"], ["US", "United States"]]),
         ([93], [None, False]),
         ([154, 0], [None, None, [1, True]]),

@@ -177,3 +177,9 @@ class WearOsSupport(StrEnum):
     # The application has a version for watches.
     APP = "app"
     WATCH_FACE = "watch_face"
+
+
+class AppCluster(StrEnum):
+    """Group of apps that Google Play shows with an app."""
+    SIMILAR = "similar"
+    SAME_DEVELOPER = "same_developer"

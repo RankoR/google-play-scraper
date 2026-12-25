@@ -2,8 +2,8 @@ import logging
 
 from .client import GooglePlayClient
 from .constants import (
-    Age, Availability, Category, Collection, DataCategory, DataPurpose, DataType, Sort,
-    WearOsSupport,
+    Age, AppCluster, Availability, Category, Collection, DataCategory, DataPurpose, DataType,
+    Sort, WearOsSupport,
 )
 from .exceptions import (
     AppNotFound, GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
@@ -23,6 +23,7 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "GooglePlayClient",
+    "AppCluster",
     "Category",
     "Collection",
     "DataCategory",

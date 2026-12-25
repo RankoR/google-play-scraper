@@ -2,10 +2,11 @@ from typing import Iterable, List, Optional, TypeVar, Union
 
 import httpx
 
-from .constants import Category, Collection, Sort, Age
+from .constants import Age, AppCluster, Category, Collection, Sort
 from .exceptions import GooglePlayError
 from .internal.apps import AppResult, fetch_app, fetch_apps
 from .internal.charts import list_apps
+from .internal.clusters import fetch_similar
 from .internal.operation import HttpRequest, Locale, Operation
 from .internal.request import Requester
 from .internal.reviews import fetch_reviews
@@ -242,3 +243,31 @@ class GooglePlayClient:
         self, term: str, lang: str = None, country: str = None
     ) -> List[str]:
         return await self._arun(suggest_terms(term, self._locale(lang, country)))
+
+    def similar(
+        self,
+        app_id: str,
+        cluster: Union[AppCluster, str] = AppCluster.SIMILAR,
+        num: int = 20,
+        lang: str = None,
+        country: str = None,
+    ) -> List[AppOverview]:
+        """Fetches the apps that Google Play shows with an app.
+
+        These are similar apps, or with `AppCluster.SAME_DEVELOPER` other apps of the
+        same developer. The result depends on the country, and is empty when Google
+        shows no such group. A missing app raises `AppNotFound`.
+        """
+        return self._run(fetch_similar(app_id, cluster, num, self._locale(lang, country)))
+
+    async def asimilar(
+        self,
+        app_id: str,
+        cluster: Union[AppCluster, str] = AppCluster.SIMILAR,
+        num: int = 20,
+        lang: str = None,
+        country: str = None,
+    ) -> List[AppOverview]:
+        return await self._arun(
+            fetch_similar(app_id, cluster, num, self._locale(lang, country))
+        )

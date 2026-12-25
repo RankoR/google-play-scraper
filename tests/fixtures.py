@@ -4,15 +4,17 @@ import json
 
 
 def put(root, path, value):
-    """Sets a value at a path of indexes and fills the gaps with `None`."""
+    """Sets a value at a path of indexes, fills the gaps with `None`, and returns the root."""
     *parents, last = path
+    parent = root
     for key in parents:
-        root.extend([None] * (key + 1 - len(root)))
-        if root[key] is None:
-            root[key] = []
-        root = root[key]
-    root.extend([None] * (last + 1 - len(root)))
-    root[last] = value
+        parent.extend([None] * (key + 1 - len(parent)))
+        if parent[key] is None:
+            parent[key] = []
+        parent = parent[key]
+    parent.extend([None] * (last + 1 - len(parent)))
+    parent[last] = value
+    return root
 
 
 def data_safety_declaration():
@@ -244,6 +246,27 @@ def search_rpc(*sections):
 def next_page_rpc(section):
     """A page after the first one, for every method with several pages."""
     return rpc("qnKhOb", [section])
+
+
+def cluster(*app_ids, name=None, link="/store/apps/collection/cluster?gsr=X", token=None):
+    """A group of applications. Unlike in a search, its cards have no wrapper."""
+    section = []
+    put(section, [21, 0], [card(app_id) for app_id in app_ids])
+    put(section, [21, 1, 0], "Localized title")
+    put(section, [21, 1, 2, 4, 2], link)
+    if name:
+        put(section, [3, 1, 0, 0], name)
+    if token:
+        put(section, [21, 1, 3, 1], token)
+    return section
+
+
+def similar_cluster(*app_ids, token=None):
+    return cluster(*app_ids, name="similar_apps_APPLICATION", token=token)
+
+
+def similar_rpc(*clusters):
+    return rpc("ag2B9c", [None, [None, list(clusters), None, ["TRACKING"]]])
 
 
 def rpc(rpc_id, answer):

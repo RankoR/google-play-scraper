@@ -12,6 +12,7 @@ from tests.fixtures import rejected_rpc, rpc
 RPC_METHODS = {
     "list": ((), "vyAe2"),
     "reviews": (("com.example.app",), "UsvDTd"),
+    "similar": (("com.example.app",), "ag2B9c"),
     "suggest": (("term",), "IJ4APc"),
 }
 

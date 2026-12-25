@@ -54,7 +54,8 @@ CoercedHistogram = Annotated[Dict[str, int], BeforeValidator(_coerce_histogram)]
 class AppOverview(BaseModel):
     """Minimal app details used in lists/search.
 
-    `summary` is `None` in lists, because Google sends only the description there.
+    `summary` and `developer_id` are `None` in lists, because Google leaves them out
+    there. `developer_id` is the numeric ID that every developer has.
     """
     app_id: str
     title: str
@@ -102,6 +103,7 @@ class AppDetails(AppOverview):
     availability: Optional[Availability] = None
     offers_iap: CoercedBool = False
     android_version: Optional[str] = None
+    developer_url: Optional[HttpUrl] = None
     developer_email: Optional[str] = None
     developer_website: Optional[HttpUrl] = None
     developer_address: Optional[str] = None

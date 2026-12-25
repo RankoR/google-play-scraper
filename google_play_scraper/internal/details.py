@@ -5,7 +5,7 @@ from typing import Any, Optional
 from .extractor import (
     ElementSpec, at, integer, items, nonempty, plain_text, text, timestamp, url,
 )
-from .listing import RECORD_SPECS, read_fields
+from .listing import RECORD_SPECS, read_fields, store_link
 from .operation import HttpRequest, Locale, Operation
 from .parser import ScriptDataParser
 from ..constants import Availability
@@ -39,6 +39,7 @@ DETAIL_SPECS = {
     "currency": ElementSpec([57, 0, 0, 0, 0, 1, 0, 1], text),
     "availability": ElementSpec([18], read_availability),
     "android_version": ElementSpec([140, 1, 1, 0, 0, 1], nonempty),
+    "developer_url": ElementSpec([68, 1, 4, 2], store_link),
     "developer_email": ElementSpec([69, 1, 0], text),
     "developer_website": ElementSpec([69, 0, 5, 2], url),
     # The second place holds the address of the legal entity.

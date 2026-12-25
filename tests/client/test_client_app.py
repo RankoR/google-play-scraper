@@ -33,7 +33,10 @@ def test_reads_every_field(play):
     assert app.offers_iap is True
     assert app.android_version == "7.0"
     assert app.developer == "Example Developer"
-    assert app.developer_id == "Example Developer"
+    assert app.developer_id == "1000000000000000001"
+    assert str(app.developer_url) == (
+        "https://play.google.com/store/apps/developer?id=Example+Developer"
+    )
     assert app.developer_email == "developer@example.test"
     assert str(app.developer_website) == "https://example.test/"
     assert app.developer_address == "Example address"
@@ -182,16 +185,20 @@ def test_the_legal_address_stands_in_for_a_missing_contact_address(play):
 @pytest.mark.parametrize(
     "link, expected",
     [
-        ("/store/apps/developer?id=Example+Studio%20Inc.&hl=en#top", "Example Studio Inc."),
-        ("https://play.google.com/store/apps/dev?id=123", "123"),
-        ("/store/apps/developer?hl=en#id=IGNORED", None),
-        ("/store/apps/developer?id=", None),
+        ("/store/apps/dev?id=123", "https://play.google.com/store/apps/dev?id=123"),
+        ("https://example.test/dev", "https://example.test/dev"),
         ("", None),
         (7, None),
+        (None, None),
     ],
 )
-def test_the_developer_id_is_decoded_from_the_link(play, link, expected):
-    assert app_with(play, ([68, 1, 4, 2], link)).developer_id == expected
+def test_the_developer_link_is_complete(play, link, expected):
+    app = app_with(play, ([68, 1, 4, 2], link))
+    assert (app.developer_url and str(app.developer_url)) == expected
+
+
+def test_the_developer_link_does_not_replace_a_missing_id(play):
+    assert app_with(play, ([68, 2], None)).developer_id is None
 
 
 @pytest.mark.parametrize(

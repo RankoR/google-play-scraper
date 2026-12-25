@@ -30,7 +30,8 @@
   `description` are `None` when Google sends none.
 - `available` is `False` for applications in pre-registration, and `None` when Google sends no
   known status. It was `True` for both. The new `availability` tells the cases apart. **Breaking**
-- `developer_id` is URL-decoded, and `developer_address` falls back to the address of the legal
-  entity.
+- `developer_id` is always the numeric ID. It was the name for a developer without a page of their
+  own. The link is in the new `developer_url`. **Breaking**
+- `developer_address` falls back to the address of the legal entity.
 - `ParsingError` and `QuotaExceeded` can be imported from `google_play_scraper`.
 - Entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.

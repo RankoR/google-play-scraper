@@ -44,6 +44,7 @@ def app_record():
         ([140, 0, 0, 0], "1.0.0"),
         ([68, 0], "Example Developer"),
         ([68, 1, 4, 2], "/store/apps/developer?id=Example+Developer"),
+        ([68, 2], "1000000000000000001"),
         ([69, 1, 0], "developer@example.test"),
         ([69, 0, 5, 2], "https://example.test/"),
         ([69, 2, 0], "Example address"),

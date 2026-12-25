@@ -8,6 +8,8 @@ import logging
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urljoin, urlsplit
 
+from pydantic import HttpUrl
+
 from .extractor import (
     ElementSpec, at, extract_from_spec, nonempty, number, plain_text, text, url,
 )
@@ -22,11 +24,16 @@ def is_free(micros: Any) -> bool:
     return micros == 0
 
 
+def store_link(link: Any) -> Optional[HttpUrl]:
+    """Completes a link, which may be relative to the store."""
+    return url(urljoin(BASE_URL, link)) if nonempty(link) else None
+
+
 def query_param(link: Any, name: str) -> Optional[str]:
-    """Reads a parameter from a link, which may be relative to the store."""
+    """Reads a parameter of a link."""
     if not isinstance(link, str):
         return None
-    values = parse_qs(urlsplit(urljoin(BASE_URL, link)).query).get(name)
+    values = parse_qs(urlsplit(link).query).get(name)
     return values[0] if values else None
 
 
@@ -34,7 +41,8 @@ RECORD_SPECS = {
     "title": ElementSpec([0, 0], text),
     "icon": ElementSpec([95, 0, 3, 2], url),
     "developer": ElementSpec([68, 0], text),
-    "developer_id": ElementSpec([68, 1, 4, 2], lambda link: query_param(link, "id")),
+    # The developer link is no substitute: without a branded page it has the name.
+    "developer_id": ElementSpec([68, 2], nonempty),
     "score": ElementSpec([51, 0, 1], number),
     "score_text": ElementSpec([51, 0, 0], text),
     "price_text": ElementSpec([57, 0, 0, 0, 0, 1, 0, 2], text),

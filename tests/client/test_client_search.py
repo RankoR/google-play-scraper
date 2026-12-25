@@ -4,7 +4,7 @@ import pytest
 from google_play_scraper import HttpStatusError, NetworkError, ParsingError, QuotaExceeded
 from tests.fixtures import (
     EMPTY_PAGE, app_record, card, featured_section, html_data, next_page_rpc, notice_section,
-    rejected_rpc, rpc, search_html, search_rpc, search_section,
+    put, rejected_rpc, rpc, search_html, search_rpc, search_section,
 )
 
 REFUSED = rejected_rpc("lGYRle", 3)
@@ -130,6 +130,7 @@ def test_the_featured_result_precedes_the_others(play):
     assert featured.app_id == "com.example.featured"
     assert featured.title == "Example App"
     assert featured.developer == "Example Developer"
+    assert featured.developer_id == "1000000000000000001"
     assert (featured.score, featured.price_text, featured.free) == (4.5, "$1.99", False)
     assert featured.summary == "Example summary"
     assert featured.description == "Line one\r\nLine two"
@@ -149,6 +150,13 @@ def test_the_featured_result_and_cards_can_share_a_section(play):
 def test_the_id_of_the_featured_result_can_come_from_its_link(play):
     page = search_rpc(featured_section(app_record(), app_id=None, link_id="com.example.link"))
     assert ids(play.answer(page).search("example")) == ["com.example.link"]
+
+
+def test_a_featured_result_without_an_id_is_skipped(play):
+    section = featured_section(app_record(), app_id=None)
+    put(section, [23, 17, 0, 0, 4, 2], "/store/apps/details?hl=en")
+    page = search_rpc(section, section_of("com.example.other"))
+    assert ids(play.answer(page).search("example")) == ["com.example.other"]
 
 
 def test_duplicates_and_unreadable_cards_do_not_count(play):

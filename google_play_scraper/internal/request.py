@@ -57,8 +57,6 @@ class Requester:
         self._async_session = async_session
         self._throttle_delay = 1.0 / throttle if throttle else 0
         self._throttle_lock = threading.Lock()
-        # Event loops in different threads can use one client. Never held while waiting.
-        self._async_state_lock = threading.Lock()
         self._async_queues: Dict[asyncio.AbstractEventLoop, asyncio.Lock] = {}
         self._next_request_time = 0.0
         self._next_async_request_time = 0.0
@@ -89,43 +87,39 @@ class Requester:
     def _wait_for_throttle(self):
         if self._throttle_delay <= 0:
             return
+        # The turn is reserved before the wait, unlike below: a waiting thread is not cancelled.
+        # Holding the lock while waiting would let threads overtake each other.
         with self._throttle_lock:
-            wait = self._next_request_time - time.monotonic()
-            if wait > 0:
-                time.sleep(wait)
-            self._next_request_time = time.monotonic() + self._throttle_delay
+            now = time.monotonic()
+            start = max(now, self._next_request_time)
+            self._next_request_time = start + self._throttle_delay
+        if start > now:
+            time.sleep(start - now)
 
     async def _await_for_throttle(self):
         if self._throttle_delay <= 0:
             return
-        # Locked while waiting, so that a cancelled call leaves the queue and its turn goes
-        # to the next one.
+        # Locked while waiting, and the turn is taken after the wait, so that a cancelled call
+        # leaves the queue and its turn goes to the next one.
         async with self._async_queue():
-            # Another event loop may have taken the turn in the meantime.
-            while (wait := self._take_async_turn()) > 0:
-                await asyncio.sleep(wait)
+            now = time.monotonic()
+            start = max(now, self._next_async_request_time)
+            if start > now:
+                await asyncio.sleep(start - now)
+            # Counted from the planned time, or every late wake-up would lower the rate.
+            self._next_async_request_time = start + self._throttle_delay
 
     def _async_queue(self) -> asyncio.Lock:
         """The lock for the running event loop, because a lock works in only one."""
         loop = asyncio.get_running_loop()
-        with self._async_state_lock:
-            if loop not in self._async_queues:
-                # A client can outlive many event loops, for example with `asyncio.run`.
-                self._async_queues = {
-                    other: queue for other, queue in self._async_queues.items()
-                    if not other.is_closed()
-                }
-                self._async_queues[loop] = asyncio.Lock()
-            return self._async_queues[loop]
-
-    def _take_async_turn(self) -> float:
-        """Takes the turn if its time has come, or returns how long to wait for it."""
-        with self._async_state_lock:
-            now = time.monotonic()
-            wait = self._next_async_request_time - now
-            if wait <= 0:
-                self._next_async_request_time = now + self._throttle_delay
-            return wait
+        if loop not in self._async_queues:
+            # A client can be used in several event loops, one after the other.
+            self._async_queues = {
+                other: queue for other, queue in self._async_queues.items()
+                if not other.is_closed()
+            }
+            self._async_queues[loop] = asyncio.Lock()
+        return self._async_queues[loop]
 
     def close(self) -> None:
         self._session.close()

@@ -1,7 +1,6 @@
 """Failures that every method reports in the same way."""
 
 import asyncio
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -11,6 +10,7 @@ import pytest
 from google_play_scraper import (
     HttpStatusError, NetworkError, ParsingError, QuotaExceeded, RpcError,
 )
+from google_play_scraper.internal.request import Requester
 from tests.fixtures import rejected_rpc, rpc, suggestions_rpc
 from tests.play import FakePlay
 
@@ -176,6 +176,50 @@ def test_cancelled_calls_do_not_delay_the_next_one():
     assert asyncio.run(ask()) < 1
 
 
+def test_calls_cancelled_one_after_the_other_do_not_add_up():
+    play = FakePlay(True, throttle_requests_per_second=5)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+
+    async def ask():
+        await play.client.asuggest("term")
+        for _ in range(10):
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(play.client.asuggest("term"), 0.001)
+        start = time.monotonic()
+        await play.client.asuggest("term")
+        return time.monotonic() - start
+
+    # The 10 cancelled calls would take 2 s.
+    assert asyncio.run(ask()) < 1
+
+
+def test_threads_do_not_take_the_same_turn(monkeypatch):
+    play = FakePlay(False, throttle_requests_per_second=20)
+    times = []
+
+    def respond(_):
+        times.append(time.monotonic())
+        return suggestions_rpc("term")
+
+    def read_slowly(requester):
+        turn = vars(requester)["_next_request_time"]
+        # Lets the other threads run between reading the turn and reserving it.
+        time.sleep(0.005)
+        return turn
+
+    def write(requester, turn):
+        vars(requester)["_next_request_time"] = turn
+
+    play.respond_with(respond)
+    slow_turn = property(read_slowly, write)
+    monkeypatch.setattr(Requester, "_next_request_time", slow_turn, raising=False)
+    start = time.monotonic()
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(play.client.suggest, ["term"] * 6))
+    assert len(times) == 6
+    assert_throttled(start, times)
+
+
 def test_parallel_requests_are_throttled_in_a_second_event_loop():
     play = FakePlay(True, throttle_requests_per_second=20)
     play.respond_with(lambda _: suggestions_rpc("term"))
@@ -189,30 +233,21 @@ def test_parallel_requests_are_throttled_in_a_second_event_loop():
     assert asyncio.run(ask()) > 0.095
 
 
-def test_event_loops_in_different_threads_share_the_limit():
-    play = FakePlay(True, throttle_requests_per_second=20)
-    times = []
-
-    def respond(_):
-        times.append(time.monotonic())
-        return suggestions_rpc("term")
-
-    play.respond_with(respond)
-    both_run = threading.Barrier(2)
+def test_parallel_asynchronous_calls_are_sent_in_their_order():
+    play = FakePlay(True, throttle_requests_per_second=100)
+    play.respond_with(lambda _: suggestions_rpc("term"))
+    terms = [f"term {number}" for number in range(10)]
 
     async def ask():
-        both_run.wait()
-        await asyncio.gather(*(play.client.asuggest("term") for _ in range(4)))
+        await asyncio.gather(*(play.client.asuggest(term) for term in terms))
 
-    start = time.monotonic()
-    with ThreadPoolExecutor(2) as pool:
-        for result in [pool.submit(asyncio.run, ask()) for _ in range(2)]:
-            result.result()
-    assert len(times) == 8
-    assert_throttled(start, times)
+    asyncio.run(ask())
+    sent = [str(request.calls[0].arguments) for request in play.requests]
+    assert len(sent) == len(terms)
+    assert all(term in arguments for term, arguments in zip(terms, sent))
 
 
-def test_a_client_does_not_keep_closed_event_loops():
+def test_a_client_keeps_at_most_one_closed_event_loop():
     play = FakePlay(True, throttle_requests_per_second=1000)
     play.respond_with(lambda _: suggestions_rpc("term"))
     for _ in range(3):

@@ -105,7 +105,7 @@ class GooglePlayClient:
     async def aclose(self) -> None:
         """Closes all connections, also those of the synchronous methods.
 
-        Call it in the event loop that ran the requests. Closing twice, or after
+        Call it in the event loop that ran the requests. Closing it again, or after
         `close()`, does no harm. Any request after it raises `RuntimeError`.
         """
         await self._requester.aclose()

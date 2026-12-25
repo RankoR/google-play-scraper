@@ -162,6 +162,8 @@ Closing is optional. Without it, the connections stay open until the client is g
 
 `close()` and `with` close only the connections of the synchronous methods. After asynchronous calls use `aclose()` or `async with`, in the same event loop. Both also close the synchronous connections.
 
+Use a separate client in each event loop, also with repeated `asyncio.run` calls. The asynchronous connections belong to the loop that opened them, and in another one a request can fail with `RuntimeError`.
+
 
 ### Get app details
 

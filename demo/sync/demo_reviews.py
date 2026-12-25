@@ -16,7 +16,7 @@ def main():
 
     print(f"--- Page 1 ({len(reviews)} reviews) ---")
     for r in reviews:
-        print(f"[{r.score}/5] {r.user_name}: {r.text[:50]}...")
+        print(f"[{r.score}/5] {r.user_name}: {(r.text or '')[:50]}...")
 
     # 2. Fetch Second Page (if token exists)
     if token:
@@ -30,7 +30,7 @@ def main():
 
         print(f"--- Page 2 ({len(reviews_p2)} reviews) ---")
         for r in reviews_p2:
-            print(f"[{r.score}/5] {r.user_name}: {r.text[:50]}...")
+            print(f"[{r.score}/5] {r.user_name}: {(r.text or '')[:50]}...")
     else:
         print("No more pages.")
 

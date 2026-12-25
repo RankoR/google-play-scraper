@@ -131,6 +131,39 @@ client = GooglePlayClient(
 `country` and `lang` can be overridden in each call.
 
 
+### Closing the client
+
+```python
+import asyncio
+from google_play_scraper import GooglePlayClient
+
+with GooglePlayClient() as client:
+    print(client.suggest("photo ed"))
+
+async def main():
+    async with GooglePlayClient() as client:
+        print(await client.asuggest("photo ed"))
+
+asyncio.run(main())
+```
+
+Or without `with`:
+
+```python
+from google_play_scraper import GooglePlayClient
+
+client = GooglePlayClient()
+try:
+    print(client.suggest("photo ed"))
+finally:
+    client.close()  # or `await client.aclose()` in asynchronous code
+```
+
+Closing is optional: otherwise the connections stay open until the client is garbage collected.
+
+`close()` and `with` close only the connections of the synchronous methods. After asynchronous calls use `aclose()` or `async with`, in the same event loop. They close everything.
+
+
 ### Get app details
 
 ```python
@@ -426,7 +459,7 @@ except GooglePlayError as e:
 ## Configuration, proxies, and rate limiting
 
 - Locale/country: set defaults via `GooglePlayClient(country=..., lang=...)` and override per call
-- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking
+- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls are counted separately, and so is each client
 - Proxies: pass a `requests`-style proxies dict (e.g., `{ "http": "http://host:port", "https": "http://host:port" }`)
 - SSL: set `verify_ssl=False` only for troubleshooting
 

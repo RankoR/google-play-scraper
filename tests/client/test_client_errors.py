@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -121,3 +122,28 @@ def test_throttled_requests_keep_their_distance(use_async):
             play.client.suggest("term")
     # A bit less than 1/20 s, because the clocks have different resolutions.
     assert all(later - earlier > 0.045 for earlier, later in zip(times, times[1:]))
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["threads", "asyncio"])
+def test_parallel_requests_are_throttled_too(use_async):
+    play = FakePlay(use_async, throttle_requests_per_second=20)
+    times = []
+
+    def respond(_):
+        times.append(time.monotonic())
+        return suggestions_rpc("term")
+
+    play.respond_with(respond)
+    start = time.monotonic()
+    if use_async:
+        async def ask():
+            await asyncio.gather(*(play.client.asuggest("term") for _ in range(6)))
+        asyncio.run(ask())
+    else:
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(play.client.suggest, ["term"] * 6))
+    assert len(times) == 6
+    # Counted from the start, because a request that wakes up late shortens the next gap.
+    assert all(
+        moment - start > number * 0.05 - 0.005 for number, moment in enumerate(sorted(times))
+    )

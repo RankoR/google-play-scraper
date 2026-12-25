@@ -1,6 +1,7 @@
 import asyncio
 import gzip
 import io
+import threading
 import time
 import zlib
 from typing import Optional, Any, Dict
@@ -55,8 +56,9 @@ class Requester:
         self._session = session
         self._async_session = async_session
         self._throttle_delay = 1.0 / throttle if throttle else 0
-        self._last_request_time = 0.0
-        self._last_async_request_time = 0.0
+        self._throttle_lock = threading.Lock()
+        self._next_request_time = 0.0
+        self._next_async_request_time = 0.0
         self._lang = default_lang
         self._country = default_country
         self._headers = {
@@ -82,19 +84,34 @@ class Requester:
         return merged
 
     def _wait_for_throttle(self):
-        if self._throttle_delay > 0:
-            elapsed = time.time() - self._last_request_time
-            if elapsed < self._throttle_delay:
-                time.sleep(self._throttle_delay - elapsed)
-        self._last_request_time = time.time()
+        if self._throttle_delay <= 0:
+            return
+        # Only the reservation is locked, so that waiting threads do not hold up others.
+        with self._throttle_lock:
+            now = time.monotonic()
+            start = max(now, self._next_request_time)
+            self._next_request_time = start + self._throttle_delay
+        if start > now:
+            time.sleep(start - now)
 
     async def _await_for_throttle(self):
-        if self._throttle_delay > 0:
-            now = asyncio.get_event_loop().time()
-            elapsed = now - self._last_async_request_time
-            if elapsed < self._throttle_delay:
-                await asyncio.sleep(self._throttle_delay - elapsed)
-        self._last_async_request_time = asyncio.get_event_loop().time()
+        if self._throttle_delay <= 0:
+            return
+        # No await until the time is reserved, or parallel calls would get the same one.
+        now = time.monotonic()
+        start = max(now, self._next_async_request_time)
+        self._next_async_request_time = start + self._throttle_delay
+        if start > now:
+            await asyncio.sleep(start - now)
+
+    def close(self) -> None:
+        self._session.close()
+
+    async def aclose(self) -> None:
+        # First the part that cannot be cancelled or fail on another event loop.
+        self._session.close()
+        if self._async_session is not None:
+            await self._async_session.aclose()
 
     def request(
             self,

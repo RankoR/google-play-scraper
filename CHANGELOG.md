@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 (2026-12-25)
+
+- `throttle_requests_per_second` also limits parallel calls, from asyncio tasks and from threads.
+  They all waited for the same time and then sent their requests at once.
+- `GooglePlayClient` can be closed: `close()` and `with` for the synchronous methods, `aclose()`
+  and `async with` for all connections. A client that is never closed works as before.
+- New `Category.AI_GLASSES`. `categories()` returned it as plain text.
+
 ## 0.2.0 (2026-12-25)
 
 ### Breaking changes

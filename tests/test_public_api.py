@@ -22,6 +22,8 @@ SYNC = [name for name, method in METHODS.items() if not inspect.iscoroutinefunct
 OWN_FAILURE_TESTS = {
     "app", "apps", "device_details", "review_history", "search", "sitemap", "sitemap_index",
 }
+# These send no request.
+WITHOUT_REQUESTS = {"close"}
 
 
 def test_every_method_has_an_asynchronous_twin():
@@ -39,7 +41,7 @@ def test_every_method_is_documented(name):
 
 
 def test_the_failures_of_every_method_are_tested():
-    assert set(RPC_METHODS) | OWN_FAILURE_TESTS == set(SYNC)
+    assert set(RPC_METHODS) | OWN_FAILURE_TESTS | WITHOUT_REQUESTS == set(SYNC)
 
 
 @pytest.mark.parametrize("module", [constants, exceptions, models])

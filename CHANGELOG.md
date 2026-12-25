@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-26)
+
+Version 0.2.1 was never published. Its changes are part of this version.
 
 ### Breaking changes
 
@@ -40,7 +42,8 @@
   blocks the loop. Use the `a*` methods there.
 - `verify_ssl` accepts only `True` and `False`. A path or an `ssl.SSLContext` also worked, although
   the type did not allow it. Set `SSL_CERT_FILE` to trust your own certificates.
-- The asynchronous methods need asyncio. Without a throttle they also ran under trio.
+- The asynchronous methods need asyncio. Without a throttle they also ran under trio before
+  Python 3.14.
 - The models do not turn texts such as `5,000,000+` or `4,5` into numbers anymore, and an invalid
   number raises a `ValidationError` of pydantic. It became 0. This matters only if you create the
   models yourself.
@@ -53,10 +56,16 @@
   connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request
   that Google blocks is never repeated.
 - The key `all` of `proxies`, for one proxy for everything.
+- `GooglePlayClient` can be closed: `close()` and `with` for the synchronous methods, `aclose()`
+  and `async with` for all connections. A client that is never closed works as before.
 - `AppDetails.released_at`: the exact time of the release. `released` has only a text.
+- `Category.AI_GLASSES`. `categories()` returned it as plain text.
+- Python 3.15 is supported.
 
 ### Fixes
 
+- `throttle_requests_per_second` also limits parallel calls, from asyncio tasks and from threads.
+  They all waited for the same time and then sent their requests at once.
 - `verify_ssl=False` also works with a proxy.
 - A client works in any number of event loops, for example with several calls of `asyncio.run()` or
   in several threads. The second one raised `RuntimeError`.
@@ -90,15 +99,6 @@
 - The README explains the conflict with the package `google-play-scraper`, which installs its files
   into the same folder, and what `robots.txt` of Google Play disallows.
 - The source distribution has no tests. It had one file of them, which could not run.
-
-## 0.2.1 (2026-12-25)
-
-- `throttle_requests_per_second` also limits parallel calls, from asyncio tasks and from threads.
-  They all waited for the same time and then sent their requests at once.
-- `GooglePlayClient` can be closed: `close()` and `with` for the synchronous methods, `aclose()`
-  and `async with` for all connections. A client that is never closed works as before.
-- New `Category.AI_GLASSES`. `categories()` returned it as plain text.
-- Python 3.15 is supported.
 
 ## 0.2.0 (2026-12-25)
 

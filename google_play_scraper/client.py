@@ -162,8 +162,10 @@ class GooglePlayClient:
         `GooglePlayError` in place of an app that is missing or cannot be read.
 
         When Google refuses a call, the page of the website is read instead, one for
-        each app. A lost connection, a rate limit, or three HTTP errors in a row end
-        this: finished results stay, and all other apps get that error.
+        each app, after the calls for all apps. A lost connection, a rate limit, three
+        HTTP errors in a row, or ten pages in a row without readable data end this:
+        finished results stay, and all other apps get that error. The errors have no
+        traceback and no cause, which would keep whole pages in memory.
         """
         return self._run(fetch_apps(app_ids, self._locale(lang, country)))
 
@@ -236,7 +238,7 @@ class GooglePlayClient:
         *,
         lang: Optional[str] = None,
         country: Optional[str] = None,
-        sort: Sort = Sort.NEWEST,
+        sort: Union[Sort, str, int] = Sort.NEWEST,
         num: int = 100,
         pagination_token: Optional[str] = None,
         score: Optional[int] = None,
@@ -292,7 +294,7 @@ class GooglePlayClient:
         *,
         lang: Optional[str] = None,
         country: Optional[str] = None,
-        sort: Sort = Sort.NEWEST,
+        sort: Union[Sort, str, int] = Sort.NEWEST,
         num: int = 100,
         pagination_token: Optional[str] = None,
         score: Optional[int] = None,

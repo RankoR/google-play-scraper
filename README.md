@@ -148,8 +148,8 @@ from google_play_scraper import GooglePlayClient
 client = GooglePlayClient(
     country="us",                 # default country code for requests
     lang="en",                    # default language for responses
-    proxies={"all": "http://host:port"},  # optional proxies
-    throttle_requests_per_second=2,       # optional rate limit
+    proxies={"https": "http://host:port"},  # optional proxies
+    throttle_requests_per_second=2,         # optional rate limit
     verify_ssl=True,              # set to False to skip SSL verification (not recommended)
     timeout=30.0,                 # seconds to wait for a connection and for data
     retries=0,                    # how often a failed request is sent again
@@ -189,7 +189,7 @@ finally:
 
 Closing is optional: otherwise the connections stay open until the client is garbage collected.
 
-`close()` and `with` close only the connections of the synchronous methods. After asynchronous calls use `aclose()` or `async with`, in the same event loop. They close everything.
+`close()` and `with` close only the connections of the synchronous methods. `aclose()` and `async with` close everything. When event loops in other threads still use the client, `aclose()` tells them to close their connections, and does not wait for it. `asyncio.run()` closes the asynchronous connections at its end in any case.
 
 
 ### Get app details
@@ -215,7 +215,7 @@ Returns an `AppDetails` model (extends `AppOverview`). Besides the texts, number
 - `permissions`, `signing_certificates`, `target_sdk`, `min_sdk` and `version`
 - `countries` where the app is offered, `availability`, `wear_os` and `pc_version`
 - `price`, `sale`, `in_app_price_range`, `contains_ads` and `in_play_pass`
-- `released_at`, the exact time of the release, and `released`, its date as a text in the requested language
+- `released_at`, the exact time of the release, and `released`, its day in California as a text in the requested language. Both are `None` in pre-registration and for a few other apps
 - `chart_rank`, `tags`, `children`, `content_descriptors` and `is_government`
 - `developer_id`, `developer_legal`, `developer_phone` and other contacts
 
@@ -241,7 +241,7 @@ for app_id, app in zip(app_ids, client.apps(app_ids)):
 
 One request has up to 50 apps. The result has one entry for each ID, in the same order. An app that is missing or cannot be read is an error in its place, not an exception.
 
-When Google refuses the details of an app, its page is read instead, with one more request for each such app. A rate limit, a lost connection, or three failed requests or pages without data in a row end the whole call. All details that have arrived stay in the result, and every other app gets the last error.
+When Google refuses the details of an app, its page is read instead, with one more request for each such app. A rate limit, a lost connection, three HTTP errors in a row, or ten pages in a row without readable data end the whole call. All details that have arrived stay in the result, and every other app gets the last error.
 
 
 ### Search
@@ -455,7 +455,7 @@ from google_play_scraper import (
 )
 ```
 
-They are strings, so `"tablet"` works in place of `DeviceType.TABLET`. Only `Sort` has numbers.
+They are strings, so `"tablet"` works in place of `DeviceType.TABLET`. Only `Sort` has numbers: `"3"` and `3` work in place of `Sort.RATING`.
 
 
 ## Error handling
@@ -493,10 +493,10 @@ except GooglePlayError as e:
 - Locale/country: set defaults via `GooglePlayClient(country=..., lang=...)` and override per call
 - Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls of a client share one limit, and each client has its own
 - Timeout: `timeout` is the longest wait in seconds for a connection, and for each part of an answer. When it ends, the call raises `NetworkError`. Parallel calls that wait for a free connection have no limit
-- Retries: `retries` is how often a request is sent again after a temporary failure, such as a lost connection. The default is 0
-- Proxies: `proxies` has the keys `http`, `https` and `all`, for example `{"all": "http://user:password@host:port"}`. All requests go to `https` addresses. Any other key raises `ValueError`, so that no request goes out without the proxy by mistake
-- Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored
-- SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy
+- Retries: `retries` is how often a request is sent again after a timeout, a lost connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request that Google blocks is never repeated
+- Proxies: `proxies` has the address of a proxy under `https` or `all`, for example `{"https": "http://user:password@host:port"}`. An entry for `http` is allowed, but alone it is an error, because Google Play uses only `https`. Any other key raises `ValueError`, so that no request goes out without the proxy by mistake. SOCKS needs `pip install "httpx[socks]"`
+- Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored
+- SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy. `SSL_CERT_FILE` and `SSL_CERT_DIR` name your own certificates
 
 
 ## Best practices and Notes

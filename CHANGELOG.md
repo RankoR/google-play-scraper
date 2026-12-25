@@ -10,50 +10,75 @@
 - All dates are in UTC and have a time zone. They were in the local time zone of the system,
   without one. Python does not compare the two kinds: use `datetime.now(timezone.utc)` in place of
   `datetime.now()`, and `date.astimezone()` where you need the local time. Convert stored dates of
-  older versions before you compare them.
+  older versions before you compare them: loaded from JSON, they still have no time zone.
 - `min_installs`, `max_installs`, `ratings`, `reviews` and `histogram` of `AppDetails` are `None`
   when Google sends no value. They were 0, or a histogram of zeros. Check for `None` before you
   calculate with them, or write `app.ratings or 0`.
 - `AppDetails.comments` is removed. It was always empty. Remove it from your code, and use
   `reviews()` for the reviews.
-- `proxies` accepts only the keys `http`, `https` and `all`, and raises `ValueError` for any other.
-  A key such as `HTTPS` was ignored, and the requests went out without the proxy. Correct the key.
+- `proxies` accepts only the keys `http`, `https` and `all`. Any other key, an empty or invalid
+  address, and `http` without `https` or `all` raise `ValueError`. Such entries were ignored, and
+  the requests went out without the proxy. Correct them, or pass `None` to use no proxy.
 - With `proxies`, the client ignores the proxy variables of the environment. `NO_PROXY` could turn
   the given proxy off. If you need these variables, set `HTTPS_PROXY` too and leave out `proxies`.
 - `search()` raises `ValueError` for a `price` other than `"all"`, `"free"` and `"paid"`. It
   searched all prices, for example with `"Free"`. Correct the text.
-- An argument of a wrong type raises `ValueError` before any request, for example `None` or a
-  number in place of an ID, or a number in place of a `Sort`. Some were sent to Google, and others
+- An invalid argument raises `ValueError` before any request, also one of a wrong type, such as
+  `None` for an ID or `2.5` for `num`, and also with `num=0`. Some were sent to Google, and others
   raised `AttributeError`. Check values that can be `None`, such as `developer_id`, before the call.
+  An empty text for `lang`, `country`, `age`, `sentiment`, `device_type` or `pagination_token` is
+  invalid too: use `None`.
 - The methods that return lists, and `reviews()`, raise `ParsingError` for more answers in an
   unknown format. They returned an empty list, and `reviews()` also a token, so that a loop over the
-  pages never ended. Handle `GooglePlayError` in such loops.
+  pages never ended. Handle `GooglePlayError` in such loops. A real empty answer is still an empty
+  list.
+- `throttle_requests_per_second` is one limit for the synchronous and the asynchronous calls of a
+  client together. They were counted separately. A negative number raises `ValueError`.
+- The models do not turn texts such as `5,000,000+` or `4,5` into numbers anymore, and an invalid
+  number raises a `ValidationError` of pydantic. It became 0. This matters only if you create the
+  models yourself.
 
 ### New fields and options
 
 - `timeout` of `GooglePlayClient`: how many seconds to wait for a connection and for data. The
   default is 30; it was always 5. Pass `timeout=5` to keep that.
-- `retries` of `GooglePlayClient`: how often a request is sent again after a temporary failure. The
-  default is 0.
+- `retries` of `GooglePlayClient`: how often a request is sent again after a timeout, a lost
+  connection or the HTTP status 500, 502 or 504, with a growing pause. The default is 0. A request
+  that Google blocks is never repeated.
 - The key `all` of `proxies`, for one proxy for everything.
 - `AppDetails.released_at`: the exact time of the release. `released` has only a text.
+- `sort` of `reviews()` also accepts the numbers of `Sort`, as `3` or `"3"`. The rules for the other
+  filters hold for them too.
 
 ### Fixes
 
 - `verify_ssl=False` also works with a proxy.
-- A client can be used with several calls of `asyncio.run()`. The second one raised `RuntimeError`.
+- A client works in any number of event loops, for example with several calls of `asyncio.run()` or
+  in several threads. The second one raised `RuntimeError`.
 - Many parallel calls wait for a free connection as long as they need. They failed with a
   `NetworkError` after 5 seconds, although the server answered.
-- `throttle_requests_per_second` is one limit for the synchronous and the asynchronous calls of a
-  client together. They were counted separately.
+- An asynchronous call that is cancelled while it waits for the throttle gives its turn to a later
+  call.
+- `NetworkError` always names the error of `httpx`. Its text was often empty.
 - `apps()` keeps all details that have arrived when Google blocks the pages of other apps. It also
-  stops after three pages in a row without data; it read one page for every app. Its errors no
-  longer keep whole pages in memory.
-- A link that cannot be read is left out. It made the whole result of `apps()` fail.
-- An app is no longer reported as `AppNotFound` only because its page has the words "not found".
-- Paragraphs of a description no longer run together.
-- The requirements of the PC version have no stray signs in French and Chinese.
-- A `Category` is still a `Category` after a model was written to JSON and read again.
+  stops after ten pages in a row without readable data; it read one page for every app. Its errors
+  no longer keep whole pages in memory.
+- One app that cannot be read is a `ParsingError` in the result of `apps()`. An unexpected value
+  could make the whole call fail.
+- An unexpected error while an answer is read is a `ParsingError`. It was, for example, a
+  `ValueError`.
+- A link that cannot be read costs only this link, or the one entry that needs it. It made the whole
+  call fail.
+- An app is no longer reported as `AppNotFound` only because its page has the words "not found" or
+  "We're sorry".
+- Paragraphs, headings and list entries of a description start on a new line. They ran together with
+  the text before them.
+- `content_descriptors` and `interactive_elements` have no HTML entities anymore.
+- The names of the PC requirements end without a colon in French and Chinese too.
+- A known category is a `Category` also after a model was written to JSON and read again.
+- Texts with unusual line separators, such as U+2028, no longer break an answer.
+- Tags, notes of teachers and links for the deletion of data are also read when Google sends them in
+  its short form.
 - The type hints accept `None` for all optional arguments, so a loop over the pages of `reviews()`
   passes mypy.
 - `httpx` 1.0, which is in development, is excluded: the import of this library fails with it.

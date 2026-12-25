@@ -89,7 +89,9 @@ def charts(client: GooglePlayClient, age: Age | None, country: str | None) -> li
 
 
 def main(proxies: dict[str, str] | None = None, rate: float | None = None) -> None:
-    with GooglePlayClient(proxies=proxies, throttle_requests_per_second=rate) as client:
+    with GooglePlayClient(
+        proxies=proxies, throttle_requests_per_second=rate, timeout=10, retries=2
+    ) as client:
         print(titles(client, {"com.whatsapp"}, lang=None))
         print(filtered_reviews(client, "com.whatsapp", score=1))
         for app in charts(client, Age.FIVE_UNDER, "us"):

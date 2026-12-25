@@ -1,6 +1,9 @@
 """Rules that every method and every exported name follows."""
 
+import ast
 import inspect
+import re
+from pathlib import Path
 
 import pytest
 
@@ -52,3 +55,35 @@ def test_every_exported_name_exists():
     names = google_play_scraper.__all__
     assert len(set(names)) == len(names)
     assert all(hasattr(google_play_scraper, name) for name in names)
+
+
+ROOT = Path(__file__).parent.parent
+EXAMPLES = {
+    f"README {number}": code
+    for number, code in enumerate(
+        re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text("utf-8"), re.DOTALL), 1
+    )
+} | {
+    str(path.relative_to(ROOT)): path.read_text("utf-8")
+    for path in sorted((ROOT / "demo").glob("*/demo_*.py"))
+}
+
+
+@pytest.mark.parametrize("example", EXAMPLES)
+def test_the_examples_use_only_what_exists(example):
+    for node in ast.walk(ast.parse(EXAMPLES[example])):
+        if isinstance(node, ast.ImportFrom) and node.module == "google_play_scraper":
+            assert {alias.name for alias in node.names} <= set(google_play_scraper.__all__)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "client"
+        ):
+            keywords = {keyword.arg: None for keyword in node.keywords}
+            inspect.signature(METHODS[node.func.attr]).bind(None, *node.args, **keywords)
+
+
+def test_the_examples_show_every_method():
+    code = "\n".join(EXAMPLES.values())
+    assert [name for name in METHODS if f"client.{name}(" not in code] == []

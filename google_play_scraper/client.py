@@ -73,7 +73,7 @@ class GooglePlayClient:
         country: str = "us",
         lang: str = "en",
         proxies: Optional[dict] = None,
-        throttle_requests_per_second: Optional[int] = None,
+        throttle_requests_per_second: Optional[float] = None,
         verify_ssl: bool = True,
     ):
         sync_mounts = _build_proxy_mounts(proxies)

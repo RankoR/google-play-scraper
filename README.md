@@ -14,7 +14,7 @@ Based on and inspired by the original work at https://github.com/facundoolano/go
 - Typed data models for responses via Pydantic
 - Synchronous and asynchronous methods for all data
 - Locale and country support (e.g., `hl=en`, `gl=us`)
-- Optional throttling, proxy support, and SSL verification control
+- Optional throttling, timeouts, retries, proxy support, and SSL verification control
 - Python 3.11+
 
 
@@ -49,6 +49,30 @@ pip install play-store-scraper-ng
 ```
 
 Requires Python 3.11 or newer.
+
+
+### Do not install it together with `google-play-scraper`
+
+`google-play-scraper` on PyPI is another package, but both are imported as `google_play_scraper`. They install their files into the same folder and overwrite each other, so one environment can have only one of them:
+
+- When both are installed, `from google_play_scraper import GooglePlayClient` fails with an `ImportError`.
+- Uninstalling one of them deletes files that the other one needs.
+- `pip install` and `pip check` show no error.
+
+The other package can also be there because some third package depends on it. This command tells whether it is installed:
+
+```
+pip show google-play-scraper
+```
+
+If it is, or if it was, uninstall both and install this one again. Without the first command `pip` finds that this package is already installed, and restores nothing.
+
+```
+pip uninstall -y google-play-scraper play-store-scraper-ng
+pip install play-store-scraper-ng
+```
+
+If you need both, use two virtual environments.
 
 
 ## Quickstart
@@ -100,7 +124,7 @@ async def main():
     # Async reviews
     reviews, _ = await client.areviews("com.burbn.instagram", sort=Sort.NEWEST, num=5)
     for r in reviews:
-        print(f"Review by {r.user_name}: {r.text[:50]}...")
+        print(f"Review by {r.user_name}: {(r.text or '')[:50]}...")
 
     # Async suggestions
     suggestions = await client.asuggest("video")
@@ -110,6 +134,8 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+
+One client can be used in several event loops, for example with several calls of `asyncio.run()`. Each loop has its own connections.
 
 
 ## Usage
@@ -122,13 +148,15 @@ from google_play_scraper import GooglePlayClient
 client = GooglePlayClient(
     country="us",                 # default country code for requests
     lang="en",                    # default language for responses
-    proxies={"https": "http://host:port"},  # optional proxies
-    throttle_requests_per_second=2,         # optional rate limit
-    verify_ssl=True               # set to False to skip SSL verification (not recommended)
+    proxies={"all": "http://host:port"},  # optional proxies
+    throttle_requests_per_second=2,       # optional rate limit
+    verify_ssl=True,              # set to False to skip SSL verification (not recommended)
+    timeout=30.0,                 # seconds to wait for a connection and for data
+    retries=0,                    # how often a failed request is sent again
 )
 ```
 
-`country` and `lang` can be overridden in each call.
+All options are passed by name. So are `lang` and `country`, which override the defaults in a call: `client.app("com.whatsapp", lang="de", country="de")`.
 
 
 ### Closing the client
@@ -177,7 +205,7 @@ print(app.score, app.score_text)
 print(app.price, app.currency)
 print(app.developer, app.developer_email)
 print(app.installs, app.min_installs, app.max_installs)
-print(app.updated)
+print(app.released_at, app.updated)
 print(app.screenshots[:3])
 ```
 
@@ -187,10 +215,11 @@ Returns an `AppDetails` model (extends `AppOverview`). Besides the texts, number
 - `permissions`, `signing_certificates`, `target_sdk`, `min_sdk` and `version`
 - `countries` where the app is offered, `availability`, `wear_os` and `pc_version`
 - `price`, `sale`, `in_app_price_range`, `contains_ads` and `in_play_pass`
+- `released_at`, the exact time of the release, and `released`, its date as a text in the requested language
 - `chart_rank`, `tags`, `children`, `content_descriptors` and `is_government`
 - `developer_id`, `developer_legal`, `developer_phone` and other contacts
 
-A field is `None` or empty when Google sends nothing for it. Many of them depend on the country. When Google translated the description by machine, `description` has the translation, and `description_translation` the original.
+A field is `None` or empty when Google sends nothing for it. Numbers are `None` then too, never 0: an app without ratings has `None` in `score`, `ratings` and `histogram`. Many fields depend on the country. When Google translated the description by machine, `description` has the translation, and `description_translation` the original.
 
 Google refuses the details call at times. Then the page of the website is read instead, and `from_web_page` is `True`. The page has no `data_safety`, `signing_certificates`, `countries` and `wear_os`.
 
@@ -212,6 +241,8 @@ for app_id, app in zip(app_ids, client.apps(app_ids)):
 
 One request has up to 50 apps. The result has one entry for each ID, in the same order. An app that is missing or cannot be read is an error in its place, not an exception.
 
+When Google refuses the details of an app, its page is read instead, with one more request for each such app. A rate limit, a lost connection, or three failed requests or pages without data in a row end the whole call. All details that have arrived stay in the result, and every other app gets the last error.
+
 
 ### Search
 
@@ -225,7 +256,7 @@ for a in apps:
     print(a.app_id, a.title, a.score)
 ```
 
-`price` can be one of: `"all"` (default), `"free"`, `"paid"`.
+`price` can be one of: `"all"` (default), `"free"`, `"paid"`. Anything else raises `ValueError`.
 
 `num` caps the results. Google returns at most about 250 apps for a term, 50 with each request.
 
@@ -264,8 +295,9 @@ similar = client.similar("com.mojang.minecraftpe", num=50)
 siblings = client.similar("com.mojang.minecraftpe", AppCluster.SAME_DEVELOPER)
 
 developer_id = client.app("com.google.android.apps.maps").developer_id
-apps = client.developer_apps(developer_id, num=100)
-profile = client.developer(developer_id)
+if developer_id:
+    apps = client.developer_apps(developer_id, num=100)
+    profile = client.developer(developer_id)
 ```
 
 Developers are found by the numeric ID, which only the app details have. Google lists at most about 150 apps of a developer, and only those of the country. An unknown ID gives an empty list. `developer()` returns `None` for the many developers without a branded page.
@@ -406,7 +438,7 @@ All return types are validated Pydantic models that are easy to consume and seri
 - `AppDetails`: extends `AppOverview` with the complete data of `app()` and `apps()`
 - `Review`: `score`, `text`, `date`, `user_name`, `thumbs_up`, `version`, `device_type`, `edited`, the reply of the developer, and answers to the questions of Google
 
-Texts are plain text. `description_html` keeps the markup of a description. Dates are in the local time zone of your system, without a time zone in the value.
+Texts are plain text. `description_html` keeps the markup of a description. Dates are `datetime` values in UTC with a time zone; `date.astimezone()` converts one to the time zone of your system.
 
 Enums have the value `UNKNOWN`, or the field is `None`, when Google sends something that this version does not know.
 
@@ -436,9 +468,9 @@ All errors of the library are a `GooglePlayError`:
 - `NetworkError`: the connection failed or timed out
 - `HttpStatusError`: any other HTTP status, with the number in `status_code`
 - `RpcError`: Google rejected the call, with its status in `code`
-- `ParsingError`: the answer has an unknown format, so Google may have changed it
+- `ParsingError`: the answer has an unknown format, so Google may have changed it. An empty list means that Google sent an empty one
 
-Invalid arguments raise `ValueError` before any request. Single entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.
+Invalid arguments raise `ValueError` before any request, also `None` or a number in place of a text. Single entries that cannot be read are skipped with a warning in the `google_play_scraper` logger.
 
 Handle errors explicitly:
 
@@ -459,16 +491,31 @@ except GooglePlayError as e:
 ## Configuration, proxies, and rate limiting
 
 - Locale/country: set defaults via `GooglePlayClient(country=..., lang=...)` and override per call
-- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls are counted separately, and so is each client
-- Proxies: pass a `requests`-style proxies dict (e.g., `{ "http": "http://host:port", "https": "http://host:port" }`)
-- SSL: set `verify_ssl=False` only for troubleshooting
+- Rate limiting: `throttle_requests_per_second` to avoid temporary blocking. It also spaces out parallel calls, for example with `asyncio.gather` or from several threads. Synchronous and asynchronous calls of a client share one limit, and each client has its own
+- Timeout: `timeout` is the longest wait in seconds for a connection, and for each part of an answer. When it ends, the call raises `NetworkError`. Parallel calls that wait for a free connection have no limit
+- Retries: `retries` is how often a request is sent again after a temporary failure, such as a lost connection. The default is 0
+- Proxies: `proxies` has the keys `http`, `https` and `all`, for example `{"all": "http://user:password@host:port"}`. All requests go to `https` addresses. Any other key raises `ValueError`, so that no request goes out without the proxy by mistake
+- Proxies of the environment: without `proxies`, variables such as `HTTPS_PROXY` and `NO_PROXY` are used. With `proxies` they are ignored
+- SSL: set `verify_ssl=False` only for troubleshooting. It also works with a proxy
 
 
 ## Best practices and Notes
 
 - Use conservative `throttle_requests_per_second` and caching when scraping at scale
-- Respect Google Play Terms of Service and robots.txt. This library is for educational and research purposes; use responsibly
+- This library is for educational and research purposes; use it responsibly
 - API responses and page structures can change without notice; pin versions and add monitoring
+
+
+### robots.txt
+
+The [robots.txt](https://play.google.com/robots.txt) of Google Play disallows the path `/_` for all robots. Almost every call of this library goes to `/_/PlayStoreUi/data/batchexecute`. The file also disallows `/store/search`, the page that `search()` reads when Google refuses its call.
+
+Only these requests go to other paths, which it allows:
+
+- `sitemap_index()` and `sitemap()`
+- the page of an app under `/store/apps/details`, which `app()` and `apps()` read when Google refuses their call
+
+This was the state in December 2026. Read the file and the Terms of Service of Google Play, and decide yourself whether and how you use this library.
 
 
 ## Examples and demos
@@ -507,7 +554,14 @@ python -m demo.async.demo_app
 
 ## Contributing
 
-PRs and issues are welcome! Please run tests locally before submitting changes.
+PRs and issues are welcome! Please run the tests and the type checks locally before submitting changes:
+
+```
+pip install --upgrade pip
+pip install -e . --group dev
+pytest
+mypy
+```
 
 
 ## License

@@ -16,9 +16,11 @@
   calculate with them, or write `app.ratings or 0`.
 - `AppDetails.comments` is removed. It was always empty. Remove it from your code, and use
   `reviews()` for the reviews.
-- `proxies` accepts only the keys `http`, `https` and `all`. Any other key, an empty or invalid
-  address, and `http` without `https` or `all` raise `ValueError`. Such entries were ignored, and
-  the requests went out without the proxy. Correct them, or pass `None` to use no proxy.
+- `proxies` accepts only the keys `http`, `https` and `all`. Any other key, an empty address, and
+  `http` without `https` or `all` raise `ValueError`. Such entries were ignored, and the requests
+  went out without the proxy. Correct them, or pass `None` to use no proxy. An invalid address is
+  always a `ValueError` too; it was also an `httpx.InvalidURL` or an `AttributeError`. An address is
+  a text: an `httpx.Proxy` also worked, although the type did not allow it.
 - With `proxies`, the client ignores the proxy variables of the environment. `NO_PROXY` could turn
   the given proxy off. If you need these variables, set `HTTPS_PROXY` too and leave out `proxies`.
 - `search()` raises `ValueError` for a `price` other than `"all"`, `"free"` and `"paid"`. It
@@ -31,7 +33,7 @@
 - The methods that return lists, and `reviews()`, raise `ParsingError` for more answers in an
   unknown format. They returned an empty list, and `reviews()` also a token, so that a loop over the
   pages never ended. Handle `GooglePlayError` in such loops. A real empty answer is still an empty
-  list.
+  list. `categories()` also raises it when it can read no link of a section, which it left out.
 - `throttle_requests_per_second` is one limit for the synchronous and the asynchronous calls of a
   client together. They were counted separately. A negative number raises `ValueError`. In the
   thread of a running event loop, a synchronous call now waits behind all asynchronous calls and
@@ -52,8 +54,6 @@
   that Google blocks is never repeated.
 - The key `all` of `proxies`, for one proxy for everything.
 - `AppDetails.released_at`: the exact time of the release. `released` has only a text.
-- `sort` of `reviews()` also accepts the numbers of `Sort`, as `3` or `"3"`. The rules for the other
-  filters hold for them too.
 
 ### Fixes
 
@@ -84,6 +84,8 @@
   its short form.
 - The type hints accept `None` for all optional arguments, so a loop over the pages of `reviews()`
   passes mypy.
+- `sort` of `reviews()` allows numbers, as `3` or `"3"`, also in its type. They already worked, but
+  `keyword` with `sort=3`, which is `Sort.RATING`, was not rejected.
 - `httpx` 1.0, which is in development, is excluded: the import of this library fails with it.
 - The README explains the conflict with the package `google-play-scraper`, which installs its files
   into the same folder, and what `robots.txt` of Google Play disallows.

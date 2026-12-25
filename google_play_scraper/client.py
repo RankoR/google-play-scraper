@@ -156,6 +156,11 @@ class GooglePlayClient:
         lang: str = None,
         country: str = None,
     ) -> List[AppOverview]:
+        """Fetches a chart, which holds at most 200 apps.
+
+        An unknown collection or category is usually an empty chart, not an error.
+        `TOP_NEW_PAID` has apps in few categories.
+        """
         return self._run(list_apps(collection, category, age, num, self._locale(lang, country)))
 
     async def alist(

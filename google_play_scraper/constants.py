@@ -56,12 +56,22 @@ class Category(StrEnum):
     GAME_STRATEGY = "GAME_STRATEGY"
     GAME_TRIVIA = "GAME_TRIVIA"
     GAME_WORD = "GAME_WORD"
+    FAMILY_ACTION = "FAMILY_ACTION"
+    FAMILY_BRAINGAMES = "FAMILY_BRAINGAMES"
+    FAMILY_CREATE = "FAMILY_CREATE"
+    FAMILY_EDUCATION = "FAMILY_EDUCATION"
+    FAMILY_MUSICVIDEO = "FAMILY_MUSICVIDEO"
+    FAMILY_PRETEND = "FAMILY_PRETEND"
+    ANDROID_AUTO = "ANDROID_AUTO_PROJECTED"
 
 
 class Collection(StrEnum):
     TOP_FREE = "topselling_free"
     TOP_PAID = "topselling_paid"
     GROSSING = "topgrossing"
+    TOP_NEW_FREE = "topselling_new_free"
+    TOP_NEW_PAID = "topselling_new_paid"
+    TRENDING = "movers_shakers"
 
 
 class Sort(StrEnum):

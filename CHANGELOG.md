@@ -15,6 +15,8 @@
   otherwise. A larger number gave an empty page without an error. **Breaking**
 - The `age` of `list()` has an effect: it was sent where Google does not read it. An unknown age
   range raises `ValueError`.
+- New charts `Collection.TOP_NEW_FREE`, `TOP_NEW_PAID` and `TRENDING`, six `Category.FAMILY_*`
+  themes and `Category.ANDROID_AUTO`.
 - Fields that Google sends in the folded form of a record are read. Most applications lost some of
   their details, such as `updated` and `version`, without an error.
 - A missing or invalid optional value no longer fails the whole application or review page. Details

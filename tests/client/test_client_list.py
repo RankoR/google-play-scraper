@@ -39,6 +39,16 @@ def test_sends_the_chart_and_the_locale(play):
     ]
 
 
+def test_the_new_charts_and_categories_have_the_values_of_google():
+    charts = [Collection.TOP_NEW_FREE, Collection.TOP_NEW_PAID, Collection.TRENDING]
+    assert charts == ["topselling_new_free", "topselling_new_paid", "movers_shakers"]
+    assert Category.ANDROID_AUTO == "ANDROID_AUTO_PROJECTED"
+    assert [category for category in Category if category.startswith("FAMILY_")] == [
+        "FAMILY_ACTION", "FAMILY_BRAINGAMES", "FAMILY_CREATE", "FAMILY_EDUCATION",
+        "FAMILY_MUSICVIDEO", "FAMILY_PRETEND",
+    ]
+
+
 def test_sends_plain_values_for_the_chart(play):
     play.answer(chart_rpc([])).list("topselling_new_chart", "NEW_CATEGORY")
     assert play.requests[0].calls[0].arguments[0][2] == [2, "topselling_new_chart", "NEW_CATEGORY"]

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from html.parser import HTMLParser
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterator, Optional, Tuple
 
 from pydantic import HttpUrl, TypeAdapter, ValidationError
 
@@ -40,6 +40,15 @@ def items(value: Any, *path: int) -> list:
     """Returns the list at a path, or an empty one when there is none."""
     found = at(value, *path)
     return found if isinstance(found, list) else []
+
+
+def fields(message: Any) -> Iterator[Tuple[int, Any]]:
+    """Yields the numbers and the values of the fields that are set in a message."""
+    for number, value in enumerate(items(message), start=1):
+        if isinstance(value, dict) and number == len(message):
+            yield from ((int(key), folded) for key, folded in value.items() if key.isdecimal())
+        elif value is not None:
+            yield number, value
 
 
 # Converters return `None` for a value that they cannot use. Google changes these

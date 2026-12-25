@@ -3,8 +3,8 @@ from datetime import datetime
 import pytest
 
 from google_play_scraper.internal.extractor import (
-    ElementSpec, at, boolean, extract_from_spec, integer, items, nonempty, number, plain_text,
-    text, timestamp, url,
+    ElementSpec, at, boolean, extract_from_spec, fields, integer, items, nonempty, number,
+    plain_text, text, timestamp, url,
 )
 
 
@@ -39,6 +39,13 @@ def test_items_is_always_a_list():
     assert items([[1, 2]], 0) == [1, 2]
     assert items([1, 2]) == [1, 2]
     assert items([], 0) == items(["text"], 0) == items(None) == []
+
+
+def test_fields_yields_the_numbers_of_all_set_fields():
+    assert list(fields(["a", None, 0, {"7": "b", "x": 1}])) == [(1, "a"), (3, 0), (7, "b")]
+    # Only an object at the end holds folded fields.
+    assert list(fields([{"7": "b"}, "a"])) == [(1, {"7": "b"}), (2, "a")]
+    assert list(fields([])) == list(fields(None)) == list(fields("text")) == []
 
 
 @pytest.mark.parametrize(

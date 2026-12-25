@@ -15,6 +15,18 @@ def put(root, path, value):
     root[last] = value
 
 
+def data_safety_declaration():
+    """Two types of collected data, of which one is shared too, and the practices.
+
+    Every section fills one field, and the number of that field is the category.
+    """
+    required, optional = [None, None, None, 2, None, False], [None, None, None, 1, None, False]
+    location = [[1, [[1, 5], None, None, optional]], [1, [[2], None, None, None, None, []]]]
+    diagnostics = [[2, [[4], None, None, required]]]
+    links = [[None, None, "https://example.test/delete-account"], [None, None, ""], False, False]
+    return [True, [[None, None, [location]], [{"13": [diagnostics]}]], [True, False, links]]
+
+
 def fold(message, keep):
     """Folds all fields after the first ones into one object, as Google often does."""
     tail = enumerate(message[keep:], start=keep + 1)
@@ -61,6 +73,7 @@ def app_record():
         ([10, 0], "January 1, 2020"),
         ([145, 0, 1, 0], 1_600_000_000),
         ([144, 1, 1], "Example changes"),
+        ([160, 0], data_safety_declaration()),
     ]:
         put(root, path, value)
     return root

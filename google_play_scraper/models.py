@@ -4,7 +4,7 @@ from typing import Optional, Dict, List, Any
 from pydantic import BaseModel, HttpUrl, Field, BeforeValidator
 from typing_extensions import Annotated
 
-from .constants import Availability
+from .constants import Availability, DataCategory, DataPurpose, DataType
 
 
 # -- Helpers for Validators --
@@ -108,6 +108,28 @@ class DescriptionTranslation(BaseModel):
     original_description_html: Optional[str] = None
 
 
+class DeclaredData(BaseModel):
+    category: DataCategory
+    data_type: DataType
+    purposes: List[DataPurpose] = Field(default_factory=list)
+    # Whether users can choose not to provide the data. `None` for shared data, where
+    # developers do not declare it.
+    optional: Optional[bool] = None
+
+
+class DataSafety(BaseModel):
+    """The data-safety declaration: a statement by the developer, not by Google.
+
+    The practices are `None` when the declaration does not say.
+    """
+    shared: List[DeclaredData] = Field(default_factory=list)
+    collected: List[DeclaredData] = Field(default_factory=list)
+    encrypted_in_transit: Optional[bool] = None
+    deletion_on_request: Optional[bool] = None
+    deletion_urls: List[HttpUrl] = Field(default_factory=list)
+    independent_security_review: bool = False
+
+
 class AppDetails(AppOverview):
     """Detailed app information."""
     # Set when `description` is a machine translation. Google may translate `summary`
@@ -136,8 +158,10 @@ class AppDetails(AppOverview):
     version: Optional[str] = None
     recent_changes: Optional[str] = None
     comments: List[str] = Field(default_factory=list)
+    # `None` when the developer has not declared anything.
+    data_safety: Optional[DataSafety] = None
     # Whether the details come from the page of the website, which is read when Google
-    # refuses the details call. The page lacks some of the data.
+    # refuses the details call. The page has no `data_safety`.
     from_web_page: bool = False
 
 

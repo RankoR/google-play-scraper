@@ -2,6 +2,7 @@
 
 from typing import Any, List, Optional, Union
 
+from .data_safety import read_data_safety
 from .extractor import (
     ElementSpec, at, integer, nonempty, plain_text, text, timestamp, url,
 )
@@ -50,7 +51,7 @@ DETAIL_SPECS = {
 # index of the field. An unknown number makes Google refuse the whole call.
 RECORD_FIELDS = [
     1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 73, 74, 79, 80, 95, 96, 97, 100, 101, 141,
-    145, 146,
+    145, 146, 161,
 ]
 
 # Google rejects the call for field 145, the recent changes, without the last option.
@@ -112,6 +113,7 @@ def parse_record(record: Any, app_id: str) -> AppDetails:
         # Google leaves the field out for an application without ads.
         contains_ads=at(record, 48) is not None,
         offers_iap=offers_iap(at(record, 19)),
+        data_safety=read_data_safety(record),
         **fields,
     )
 

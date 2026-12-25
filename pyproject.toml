@@ -1,6 +1,6 @@
 [build-system]
 requires = [
-  "setuptools>=69",
+  "setuptools>=77",
   "wheel",
 ]
 build-backend = "setuptools.build_meta"
@@ -10,7 +10,8 @@ name = "play-store-scraper-ng"
 description = "Modern, typed Google Play Store scraper client with Pydantic models."
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.11"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   { name = "Artem Smirnov" }
 ]
@@ -18,7 +19,6 @@ keywords = ["google", "play", "android", "scraper", "apps", "reviews", "search"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",

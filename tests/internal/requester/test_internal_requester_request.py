@@ -24,6 +24,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session)
@@ -75,6 +76,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session, lang="en", country="us")
@@ -95,6 +97,7 @@ class RequesterRequestTest(unittest.TestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         session.request.return_value = response
 
         requester = self._make_requester(session=session, lang="pt", country="br")
@@ -255,6 +258,7 @@ class RequesterAsyncRequestTest(unittest.IsolatedAsyncioTestCase):
         response = Mock()
         response.raise_for_status.return_value = None
         response.text = "OK"
+        response.content = b"OK"
         async_session.request.return_value = response
 
         requester = self._make_requester(

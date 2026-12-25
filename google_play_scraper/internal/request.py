@@ -1,12 +1,21 @@
 import asyncio
+import gzip
+import io
 import time
+import zlib
 from typing import Optional, Any, Dict
 
 import httpx
 
 from google_play_scraper.exceptions import (
-    GooglePlayError, HttpStatusError, NetworkError, QuotaExceeded,
+    GooglePlayError, HttpStatusError, NetworkError, ParsingError, QuotaExceeded,
 )
+
+# No text starts with these bytes.
+GZIP_MAGIC = b"\x1f\x8b"
+
+# A sitemap file unpacks to about 8 MB. The limit keeps a small file from filling the memory.
+MAX_UNPACKED_SIZE = 64 * 1024 * 1024
 
 
 def _leads_to_captcha(response: httpx.Response) -> bool:
@@ -20,6 +29,18 @@ def _leads_to_captcha(response: httpx.Response) -> bool:
         return httpx.URL(response.headers["Location"]).path.startswith("/sorry/")
     except httpx.InvalidURL:
         return False
+
+
+def _unpack(content: bytes) -> str:
+    """Unpacks a file that is gzip itself, unlike a body compressed for the transfer."""
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(content)) as file:
+            unpacked = file.read(MAX_UNPACKED_SIZE + 1)
+    except (EOFError, OSError, zlib.error) as error:
+        raise ParsingError(f"Invalid gzip file: {error}") from error
+    if len(unpacked) > MAX_UNPACKED_SIZE:
+        raise ParsingError(f"The gzip file unpacks to more than {MAX_UNPACKED_SIZE} bytes")
+    return unpacked.decode("utf-8", "replace")
 
 
 class Requester:
@@ -83,10 +104,11 @@ class Requester:
             path: str,
             params: Dict[str, Any] = None,
             data: Any = None,
-            headers: Optional[Dict[str, str]] = None
+            headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
         self._wait_for_throttle()
-        arguments = self._arguments(method, path, params, data, headers)
+        arguments = self._arguments(method, path, params, data, headers, localized)
         try:
             response = self._session.request(**arguments)
         except httpx.RequestError as error:
@@ -100,12 +122,13 @@ class Requester:
             params: Dict[str, Any] = None,
             data: Any = None,
             headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
         if self._async_session is None:
             raise GooglePlayError("Async session is not configured for this Requester")
 
         await self._await_for_throttle()
-        arguments = self._arguments(method, path, params, data, headers)
+        arguments = self._arguments(method, path, params, data, headers, localized)
         try:
             response = await self._async_session.request(**arguments)
         except httpx.RequestError as error:
@@ -119,11 +142,12 @@ class Requester:
             params: Optional[Dict[str, Any]],
             data: Any,
             headers: Optional[Dict[str, str]],
+            localized: bool,
     ) -> Dict[str, Any]:
         return {
             "method": method,
             "url": f"{self.BASE_URL}{path}",
-            "params": self.merge_locale_params(params),
+            "params": self.merge_locale_params(params) if localized else params,
             "data": data,
             "headers": {**self._headers, **(headers or {})},
         }
@@ -137,23 +161,29 @@ class Requester:
             if code in (429, 503) or _leads_to_captcha(error.response):
                 raise QuotaExceeded("Too many requests or server unavailable.") from error
             raise HttpStatusError(code) from error
+        if response.content.startswith(GZIP_MAGIC):
+            return _unpack(response.content)
         return response.text
 
     def get(
             self,
             path: str,
             params: Dict[str, Any] = None,
-            headers: Optional[Dict[str, str]] = None
+            headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
-        return self.request("GET", path, params=params, headers=headers)
+        return self.request("GET", path, params=params, headers=headers, localized=localized)
 
     async def aget(
             self,
             path: str,
             params: Dict[str, Any] = None,
             headers: Optional[Dict[str, str]] = None,
+            localized: bool = True,
     ) -> str:
-        return await self.arequest("GET", path, params=params, headers=headers)
+        return await self.arequest(
+            "GET", path, params=params, headers=headers, localized=localized
+        )
 
     def post(
             self,

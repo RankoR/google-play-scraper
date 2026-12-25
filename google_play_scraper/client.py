@@ -15,8 +15,11 @@ from .internal.request import Requester
 from .internal.review_history import fetch_review, fetch_review_history
 from .internal.reviews import fetch_reviews
 from .internal.search import search_apps
+from .internal.sitemaps import fetch_sitemap, fetch_sitemap_index
 from .internal.suggestions import suggest_terms
-from .models import AppDetails, AppOverview, Developer, Review, ReviewVersion
+from .models import (
+    AppDetails, AppOverview, Developer, Review, ReviewVersion, SitemapEntry,
+)
 
 T = TypeVar("T")
 
@@ -108,14 +111,18 @@ class GooglePlayClient:
 
     def _send(self, request: HttpRequest) -> str:
         if request.method == "GET":
-            return self._requester.get(request.path, params=request.params)
+            return self._requester.get(
+                request.path, params=request.params, localized=request.localized
+            )
         return self._requester.post(
             request.path, params=request.params, data=request.data, headers=request.headers
         )
 
     async def _asend(self, request: HttpRequest) -> str:
         if request.method == "GET":
-            return await self._requester.aget(request.path, params=request.params)
+            return await self._requester.aget(
+                request.path, params=request.params, localized=request.localized
+            )
         return await self._requester.apost(
             request.path, params=request.params, data=request.data, headers=request.headers
         )
@@ -393,3 +400,34 @@ class GooglePlayClient:
         self, developer_id: str, lang: str = None, country: str = None
     ) -> Optional[Developer]:
         return await self._arun(fetch_developer(developer_id, self._locale(lang, country)))
+
+    def sitemap_index(self) -> List[str]:
+        """Fetches the addresses of the sitemap files for the whole catalogue.
+
+        No other source lists all apps, with new and unpopular ones too. Google names the
+        index files in `robots.txt`, so this takes one request for that file and one for
+        each index. The result has about 90,000 files in no useful order.
+
+        File names change with every build of the catalogue, so read the index again
+        before each run.
+        """
+        return self._run(fetch_sitemap_index())
+
+    async def asitemap_index(self) -> List[str]:
+        return await self._arun(fetch_sitemap_index())
+
+    def sitemap(self, file: str) -> List[SitemapEntry]:
+        """Fetches the store pages that a sitemap file lists.
+
+        `file` is an address from `sitemap_index()`. A file has about 400 pages, and
+        about 50 of them are apps. It is a download of about 250 KB that unpacks to about
+        8 MB. All files together are about 20 GB of downloads: decide how many you need,
+        and set `throttle_requests_per_second`.
+
+        An app in a sitemap can be missing or not offered in your country. Google removes
+        the files of an older build, which gives an `HttpStatusError`.
+        """
+        return self._run(fetch_sitemap(file))
+
+    async def asitemap(self, file: str) -> List[SitemapEntry]:
+        return await self._arun(fetch_sitemap(file))

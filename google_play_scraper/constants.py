@@ -212,3 +212,24 @@ class AnswerChoice(StrEnum):
     YES = "yes"
     NO = "no"
     NOT_SURE = "not_sure"
+
+
+class SitemapKind(StrEnum):
+    """Kind of a store page in a sitemap."""
+    APPLICATION = "application"
+    # A game in the store section for Windows computers.
+    PC_GAME = "pc_game"
+    BOOK = "book"
+    AUDIOBOOK = "audiobook"
+    # A series of books or audiobooks.
+    SERIES = "series"
+    # A list of books, such as the volumes of a series.
+    BOOK_LIST = "book_list"
+    # A person, such as the author of a book.
+    AUTHOR = "author"
+    # An editorial story about apps.
+    EDITORIAL = "editorial"
+    # An event or offer of an app.
+    EVENT = "event"
+    # A page of a kind that this version does not know.
+    OTHER = "other"

@@ -335,6 +335,34 @@ def reviews_rpc(*rows, token="NEXT_REVIEWS"):
     return rpc("UsvDTd", [list(rows), [None, token]])
 
 
+def robots_txt(*names):
+    lines = [f"Sitemap: https://play.google.com/sitemaps/{name}\n" for name in names]
+    return "User-agent: *\nDisallow: /_\nAllow: /store/\n\n" + "".join(lines)
+
+
+def sitemap_index_xml(*addresses):
+    items = "".join(f"<sitemap><loc>{address}</loc></sitemap>" for address in addresses)
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    return (
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        f"<sitemapindex xmlns='{namespace}'>{items}</sitemapindex>"
+    )
+
+
+def sitemap_xml(*addresses):
+    """A sitemap file, which has language links for each page."""
+    items = "".join(
+        f"<url><loc>{address}</loc>"
+        f"<xhtml:link rel='alternate' hreflang='de-de' href='{address}'/></url>"
+        for address in addresses
+    )
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    return (
+        "<?xml version='1.0' encoding='UTF-8'?>"
+        f"<urlset xmlns='{namespace}' xmlns:xhtml='http://www.w3.org/1999/xhtml'>{items}</urlset>"
+    )
+
+
 def review_rpc(*rows):
     """The answer to a call for one review or for its history."""
     return rpc("oCPfdb", [list(rows)])

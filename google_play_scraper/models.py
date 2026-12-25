@@ -6,7 +6,7 @@ from typing_extensions import Annotated
 
 from .constants import (
     Age, AnswerChoice, Availability, Category, DataCategory, DataPurpose, DataType, DeviceType,
-    WearOsSupport,
+    SitemapKind, WearOsSupport,
 )
 
 
@@ -337,3 +337,11 @@ class Developer(BaseModel):
     description: Optional[str] = None
     icon: Optional[HttpUrl] = None
     header_image: Optional[HttpUrl] = None
+
+
+class SitemapEntry(BaseModel):
+    """A store page that a sitemap file lists."""
+    url: HttpUrl
+    kind: SitemapKind
+    # For the kinds `APPLICATION` and `PC_GAME`.
+    app_id: Optional[str] = None

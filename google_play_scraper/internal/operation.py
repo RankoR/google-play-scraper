@@ -37,6 +37,8 @@ class HttpRequest:
     params: Dict[str, Any]
     data: Any = None
     headers: Optional[Dict[str, str]] = None
+    # Whether the answer depends on the language and the country.
+    localized: bool = True
 
 
 Operation = Generator[HttpRequest, str, T]
